@@ -20,6 +20,8 @@ function ThemedAntdProvider({ children }: { children: React.ReactNode }) {
   const antdTheme = useMemo(
     () => ({
       algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+      // Keep extracted SSR light rules from overriding client-side dark variables.
+      cssVar: { key: isDark ? "console-dark" : "console-light" },
       token: {
         colorPrimary: isDark ? "#C76B7D" : "#943A4D",
         colorLink: isDark ? "#C76B7D" : "#943A4D",

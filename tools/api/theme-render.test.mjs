@@ -40,6 +40,14 @@ const imports = {
 };
 const providerUrl = loadTypeScriptModule("src/app/providers.tsx", imports);
 const { Providers } = await import(providerUrl);
+// Model the post-hydration snapshot while retaining React's real memo dispatcher.
+const clientReadyReact = toDataUrl(`
+  export { useMemo } from ${JSON.stringify(imports.react)};
+  export const useSyncExternalStore = (_subscribe, getSnapshot) => getSnapshot();
+`);
+const { Providers: ClientReadyProviders } = await import(
+  loadTypeScriptModule("src/app/providers.tsx", { ...imports, react: clientReadyReact })
+);
 const context = await import(themeContext);
 const captured = await import(antd);
 const { metadata } = await import(
@@ -59,8 +67,18 @@ describe("theme hydration contract", () => {
       context.setResolvedTheme(resolvedTheme);
       assert.equal(renderToString(createElement(Providers, null, "content")), "content");
       assert.equal(captured.config.algorithm, "light");
+      assert.equal(captured.config.cssVar?.key, "console-light");
       assert.equal(captured.config.token.colorBgLayout, "#F8ECEA");
       assert.equal(captured.config.components.Table.headerBg, "#F9EFEA");
+    });
+  }
+
+  for (const resolvedTheme of ["light", "dark"]) {
+    it(`uses a separate variable scope for the client-ready ${resolvedTheme} theme`, () => {
+      context.setResolvedTheme(resolvedTheme);
+      renderToString(createElement(ClientReadyProviders, null, "content"));
+      assert.equal(captured.config.algorithm, resolvedTheme);
+      assert.equal(captured.config.cssVar?.key, `console-${resolvedTheme}`);
     });
   }
 
