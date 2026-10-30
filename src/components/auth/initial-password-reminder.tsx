@@ -1,7 +1,7 @@
 "use client";
 
 import { Alert, Button, Modal, Typography } from "antd";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { observeCallback } from "@/lib/async";
 import { useDismissInitialPasswordReminder } from "@/lib/hooks/use-initial-password-reminder";
@@ -9,6 +9,7 @@ import { useDismissInitialPasswordReminder } from "@/lib/hooks/use-initial-passw
 const REMINDER_MESSAGE =
   "你正在使用随机初始密码，请到「设置」-「账户安全」-「管理账户」修改密码";
 const SAVE_FAILED_MESSAGE = "保存提醒状态失败，请稍后重试。";
+const emptySubscribe = () => () => undefined;
 
 type InitialPasswordReminderProps = {
   isRandomInitialPassword: boolean;
@@ -25,11 +26,13 @@ export function InitialPasswordReminder({
   reminderDismissed,
 }: InitialPasswordReminderProps) {
   const dismissReminder = useDismissInitialPasswordReminder();
+  // Keep the portal closed on the server and on the first hydration render.
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [visitDismissed, setVisitDismissed] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const saving = dismissReminder.isPending;
   const open =
-    isRandomInitialPassword && !reminderDismissed && !visitDismissed;
+    mounted && isRandomInitialPassword && !reminderDismissed && !visitDismissed;
 
   function handleConfirm() {
     if (saving) {
