@@ -331,19 +331,24 @@ describe("KBC-28 app shell and settings read view", () => {
       new URL("../../node_modules/react/index.js", import.meta.url).href
     );
 
+    const reactHref = new URL(
+      "../../node_modules/react/index.js",
+      import.meta.url,
+    ).href;
+    const jsxRuntimeHref = import.meta.resolve("react/jsx-runtime");
+    const antdStubUrl = toDataUrl(`
+      export const App = { useApp: () => ({ message: { success: () => {}, error: () => {} } }) };
+      export const Button = () => null;
+      export const Modal = () => null;
+    `);
     const cssStubUrl = toDataUrl(
       "export default new Proxy({}, { get: (_t, k) => String(k) });",
-    );
-    const registryUrl = loadTypeScriptModule(
-      "src/components/config/card-registry.tsx",
-      {},
     );
     const botBasicsUrl = loadTypeScriptModule(
       "src/components/config/cards/bot-basics-read-cards.tsx",
       {
-        react: new URL("../../node_modules/react/index.js", import.meta.url)
-          .href,
-        "react/jsx-runtime": import.meta.resolve("react/jsx-runtime"),
+        react: reactHref,
+        "react/jsx-runtime": jsxRuntimeHref,
         "@/lib/settings/copy": copyUrl,
         "@/lib/settings/catalog": catalogUrl,
         "@/components/config/settings.module.css": cssStubUrl,
@@ -400,19 +405,96 @@ describe("KBC-28 app shell and settings read view", () => {
         }
         return { isPending: true, isError: false, refetch: () => Promise.resolve() };
       }
+      export function patchConfigField() {
+        return Promise.resolve({});
+      }
+      export function useUpdateConfigField() {
+        return { mutateAsync: patchConfigField, isPending: false };
+      }
     `);
+
+    const constraintsUrl = loadTypeScriptModule(
+      "src/lib/settings/constraints.ts",
+      {
+        "@/lib/settings/catalog": catalogUrl,
+      },
+    );
+    const saveCoordinatorUrl = loadTypeScriptModule(
+      "src/lib/settings/save-coordinator.ts",
+      {
+        "@/lib/hooks/use-config": mockUseConfigUrl,
+        "@/lib/http/client": clientUrl,
+        "@/lib/settings/catalog": catalogUrl,
+        "@/lib/settings/constraints": constraintsUrl,
+        "@/lib/settings/copy": copyUrl,
+      },
+    );
+    const fieldStatusBadgesUrl = loadTypeScriptModule(
+      "src/components/config/controls/field-status-badges.tsx",
+      {
+        react: reactHref,
+        "react/jsx-runtime": jsxRuntimeHref,
+        "@/lib/settings/copy": copyUrl,
+        "@/lib/settings/save-coordinator": saveCoordinatorUrl,
+        "@/components/config/settings.module.css": cssStubUrl,
+      },
+    );
+    const genericCardUrl = loadTypeScriptModule(
+      "src/components/config/generic-settings-card.tsx",
+      {
+        react: reactHref,
+        "react/jsx-runtime": jsxRuntimeHref,
+        antd: antdStubUrl,
+        "@/lib/async": asyncUrl,
+        "@/lib/hooks/use-config": mockUseConfigUrl,
+        "@/lib/settings/catalog": catalogUrl,
+        "@/lib/settings/constraints": constraintsUrl,
+        "@/lib/settings/copy": copyUrl,
+        "@/lib/settings/save-coordinator": saveCoordinatorUrl,
+        "@/components/config/controls/field-status-badges": fieldStatusBadgesUrl,
+        "@/components/config/cards/bot-basics-read-cards": botBasicsUrl,
+        "@/components/config/settings.module.css": cssStubUrl,
+      },
+    );
+    const botBasicsEditableUrl = loadTypeScriptModule(
+      "src/components/config/cards/bot-basics-cards.tsx",
+      {
+        react: reactHref,
+        "react/jsx-runtime": jsxRuntimeHref,
+        "@/components/config/card-registry": toDataUrl(
+          "export function registerSettingsCard() {}",
+        ),
+        "@/components/config/generic-settings-card": genericCardUrl,
+      },
+    );
+    const registryUrl = loadTypeScriptModule(
+      "src/components/config/card-registry.tsx",
+      {
+        "@/components/config/cards/bot-basics-cards": botBasicsEditableUrl,
+      },
+    );
+    const categorySwitchModalUrl = loadTypeScriptModule(
+      "src/components/config/category-switch-modal.tsx",
+      {
+        react: reactHref,
+        "react/jsx-runtime": jsxRuntimeHref,
+        antd: antdStubUrl,
+        "@/lib/async": asyncUrl,
+        "@/lib/settings/copy": copyUrl,
+      },
+    );
 
     const configPageUrl = loadTypeScriptModule(
       "src/components/config/config-page.tsx",
       {
-        react: new URL("../../node_modules/react/index.js", import.meta.url)
-          .href,
-        "react/jsx-runtime": import.meta.resolve("react/jsx-runtime"),
+        react: reactHref,
+        "react/jsx-runtime": jsxRuntimeHref,
         "@/lib/async": asyncUrl,
         "@/lib/hooks/use-config": mockUseConfigUrl,
         "@/lib/settings/catalog": catalogUrl,
         "@/lib/settings/copy": copyUrl,
         "@/components/config/card-registry": registryUrl,
+        "@/components/config/category-switch-modal": categorySwitchModalUrl,
         "@/components/config/cards/bot-basics-read-cards": botBasicsUrl,
         "@/components/config/settings.module.css": cssStubUrl,
       },

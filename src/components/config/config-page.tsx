@@ -17,9 +17,11 @@ import {
 import { SETTINGS_TEXT_COPY } from "@/lib/settings/copy";
 import {
   type CardDraftController,
+  ensureAllCardsRegistered,
   getRegisteredSettingsCard,
   getRequiredResourceIdsForCategory,
 } from "@/components/config/card-registry";
+import { CategorySwitchModal } from "@/components/config/category-switch-modal";
 import {
   BotInfoReadCard,
   CopyText,
@@ -27,9 +29,90 @@ import {
 } from "@/components/config/cards/bot-basics-read-cards";
 import styles from "@/components/config/settings.module.css";
 
+/** Decide whether switching category should switch immediately or prompt. */
+export function evaluateCategorySwitchRequest(
+  activeCategoryId: SettingsCategoryId,
+  targetCategoryId: SettingsCategoryId,
+  controllers: readonly CardDraftController[],
+): {
+  readonly shouldPrompt: boolean;
+  readonly nextCategoryId: SettingsCategoryId;
+  readonly pendingCategoryId: SettingsCategoryId | null;
+} {
+  if (targetCategoryId === activeCategoryId) {
+    return {
+      shouldPrompt: false,
+      nextCategoryId: activeCategoryId,
+      pendingCategoryId: null,
+    };
+  }
+
+  const hasDirty = controllers.some((controller) => controller.isDirty);
+  if (hasDirty) {
+    return {
+      shouldPrompt: true,
+      nextCategoryId: activeCategoryId,
+      pendingCategoryId: targetCategoryId,
+    };
+  }
+
+  return {
+    shouldPrompt: false,
+    nextCategoryId: targetCategoryId,
+    pendingCategoryId: null,
+  };
+}
+
+/** Discard all dirty card drafts and return the target category. */
+export function executeCategorySwitchDiscard(
+  targetCategoryId: SettingsCategoryId,
+  controllers: readonly CardDraftController[],
+): { readonly nextCategoryId: SettingsCategoryId } {
+  for (const controller of controllers) {
+    if (controller.isDirty) {
+      controller.discard();
+    }
+  }
+  return { nextCategoryId: targetCategoryId };
+}
+
+/**
+ * Attempt to save all dirty cards sequentially before switching category.
+ * Switches ONLY when every dirty controller's save() returns true.
+ */
+export async function executeCategorySwitchSave(
+  activeCategoryId: SettingsCategoryId,
+  targetCategoryId: SettingsCategoryId,
+  controllers: readonly CardDraftController[],
+): Promise<{
+  readonly switched: boolean;
+  readonly nextCategoryId: SettingsCategoryId;
+}> {
+  let allSucceeded = true;
+  for (const controller of controllers) {
+    if (!controller.isDirty) {
+      continue;
+    }
+    const ok = await controller.save();
+    if (!ok) {
+      allSucceeded = false;
+    }
+  }
+
+  return {
+    switched: allSucceeded,
+    nextCategoryId: allSucceeded ? targetCategoryId : activeCategoryId,
+  };
+}
+
 export function ConfigPage() {
+  ensureAllCardsRegistered();
+
   const [activeCategoryId, setActiveCategoryId] =
     useState<SettingsCategoryId>("C01");
+  const [pendingCategoryId, setPendingCategoryId] =
+    useState<SettingsCategoryId | null>(null);
+  const [isSwitchSaving, setIsSwitchSaving] = useState(false);
   const draftControllersRef = useRef<Map<string, CardDraftController>>(new Map());
 
   const resourcesQuery = useConfigResources();
@@ -86,6 +169,61 @@ export function ConfigPage() {
     [],
   );
 
+  const handleSelectCategory = useCallback(
+    (targetCategoryId: SettingsCategoryId) => {
+      const controllers = Array.from(draftControllersRef.current.values());
+      const decision = evaluateCategorySwitchRequest(
+        activeCategoryId,
+        targetCategoryId,
+        controllers,
+      );
+      if (decision.shouldPrompt) {
+        setPendingCategoryId(decision.pendingCategoryId);
+        return;
+      }
+      setActiveCategoryId(decision.nextCategoryId);
+    },
+    [activeCategoryId],
+  );
+
+  const handleCancelSwitch = useCallback(() => {
+    if (isSwitchSaving) {
+      return;
+    }
+    setPendingCategoryId(null);
+  }, [isSwitchSaving]);
+
+  const handleDiscardAndSwitch = useCallback(() => {
+    if (isSwitchSaving || !pendingCategoryId) {
+      return;
+    }
+    const controllers = Array.from(draftControllersRef.current.values());
+    const outcome = executeCategorySwitchDiscard(pendingCategoryId, controllers);
+    setPendingCategoryId(null);
+    setActiveCategoryId(outcome.nextCategoryId);
+  }, [isSwitchSaving, pendingCategoryId]);
+
+  const handleSaveAndSwitch = useCallback(async () => {
+    if (isSwitchSaving || !pendingCategoryId) {
+      return;
+    }
+    setIsSwitchSaving(true);
+    try {
+      const controllers = Array.from(draftControllersRef.current.values());
+      const outcome = await executeCategorySwitchSave(
+        activeCategoryId,
+        pendingCategoryId,
+        controllers,
+      );
+      setPendingCategoryId(null);
+      if (outcome.switched) {
+        setActiveCategoryId(outcome.nextCategoryId);
+      }
+    } finally {
+      setIsSwitchSaving(false);
+    }
+  }, [activeCategoryId, isSwitchSaving, pendingCategoryId]);
+
   const activeCategory = useMemo(
     () =>
       SETTINGS_CATEGORIES.find((cat) => cat.id === activeCategoryId) ??
@@ -110,7 +248,7 @@ export function ConfigPage() {
           aria-label={SETTINGS_TEXT_COPY["settings.category-label"]}
           value={activeCategory.id}
           onChange={(event) =>
-            setActiveCategoryId(event.target.value as SettingsCategoryId)
+            handleSelectCategory(event.target.value as SettingsCategoryId)
           }
         >
           {SETTINGS_CATEGORIES.map((category) => (
@@ -136,7 +274,7 @@ export function ConfigPage() {
                 className={`${styles.categoryBtn}${isActive ? ` ${styles.categoryBtnActive}` : ""}`}
                 data-category-id={category.id}
                 aria-current={isActive ? "page" : undefined}
-                onClick={() => setActiveCategoryId(category.id)}
+                onClick={() => handleSelectCategory(category.id)}
               >
                 <span>{SETTINGS_TEXT_COPY[category.titleKey]}</span>
               </button>
@@ -192,6 +330,14 @@ export function ConfigPage() {
           )}
         </section>
       </div>
+
+      <CategorySwitchModal
+        open={pendingCategoryId !== null}
+        isSaving={isSwitchSaving}
+        onCancel={handleCancelSwitch}
+        onDiscardAndSwitch={handleDiscardAndSwitch}
+        onSaveAndSwitch={handleSaveAndSwitch}
+      />
     </div>
   );
 }
