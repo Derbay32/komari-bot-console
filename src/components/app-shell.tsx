@@ -92,7 +92,7 @@ const menuItems: ItemType[] = [
   {
     key: "config",
     icon: <SettingOutlined />,
-    label: <Link href={CONFIG_ROUTE}>配置管理</Link>,
+    label: <Link href={CONFIG_ROUTE}>设置</Link>,
   },
 ];
 
