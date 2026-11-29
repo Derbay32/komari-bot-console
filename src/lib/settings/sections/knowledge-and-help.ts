@@ -1,3 +1,10 @@
+import { createElement } from "react";
+
+import {
+  type CardRenderer,
+  registerSettingsCard,
+} from "@/components/config/card-registry";
+import { GenericSettingsCard } from "@/components/config/generic-settings-card";
 import {
   type FieldConstraintSpec,
   getResourceConstraints,
@@ -106,12 +113,20 @@ function mergeResourceConstraints(
 }
 
 /**
- * Register validation constraints for all C05 (知识与帮助) settings cards,
- * merging safely into shared resources such as `komari_chat`.
+ * Register validation constraints and GenericSettingsCard renderers for all C05
+ * (知识与帮助) settings cards, merging safely into shared resources such as `komari_chat`.
  */
-export function registerKnowledgeAndHelpSection(): void {
+export function registerKnowledgeAndHelpSection(
+  register: (cardId: string, renderer: CardRenderer) => void = registerSettingsCard,
+): void {
   mergeResourceConstraints("komari_knowledge", KOMARI_KNOWLEDGE_FIELDS);
   mergeResourceConstraints("komari_chat", KOMARI_CHAT_KNOWLEDGE_FIELDS);
   mergeResourceConstraints("komari_help", KOMARI_HELP_FIELDS);
   mergeResourceConstraints("komari_custom", KOMARI_CUSTOM_FIELDS);
+
+  const renderGenericCard: CardRenderer = (props) =>
+    createElement(GenericSettingsCard, props);
+  for (const cardId of KNOWLEDGE_AND_HELP_CARD_IDS) {
+    register(cardId, renderGenericCard);
+  }
 }

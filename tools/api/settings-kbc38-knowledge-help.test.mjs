@@ -167,6 +167,9 @@ function loadKnowledgeAndHelpSectionModule() {
   const url = loadTypeScriptModule(
     "src/lib/settings/sections/knowledge-and-help.ts",
     {
+      react: reactUrl,
+      "@/components/config/card-registry": registryStubUrl,
+      "@/components/config/generic-settings-card": genericCardUrl,
       "@/lib/settings/constraints": constraintsUrl,
       "@/lib/settings/save-coordinator": saveCoordinatorUrl,
     },
