@@ -972,10 +972,11 @@ export function AgentProviderCard({ registerDraftController }: AgentProviderCard
   );
 
   const handleSave = useCallback(async (): Promise<boolean> => {
-    const providerEtag =
-      (targetMatchesLoadedProvider ? detailQuery.data?.etag : undefined) ??
-      providersQuery.data?.etag ??
-      null;
+    const isCreatingProvider =
+      isNewMode || items.length === 0 || !targetMatchesLoadedProvider;
+    const providerEtag = isCreatingProvider
+      ? providersQuery.data?.etag ?? null
+      : detailQuery.data?.etag ?? null;
     const credentialEtag = targetMatchesLoadedProvider
       ? credentialQuery.data?.etag ?? null
       : null;
@@ -983,7 +984,7 @@ export function AgentProviderCard({ registerDraftController }: AgentProviderCard
     const result = await executeProviderCardSave({
       draft,
       savedDraft,
-      isNewProvider: isNewMode || items.length === 0 || !targetMatchesLoadedProvider,
+      isNewProvider: isCreatingProvider,
       secretValue,
       credentialWritable: !isReadonlyCredential,
       providerEtag,

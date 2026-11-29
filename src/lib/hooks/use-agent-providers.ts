@@ -24,13 +24,14 @@ export function agentProviderCredentialQueryKey(provider: string | null) {
   return ["agent", "providers", "credential", provider] as const;
 }
 
-function buildOptionalIfMatchHeader(etag?: string | null): Record<string, string> {
-  if (!etag || !etag.trim()) {
-    return {};
+function buildRequiredIfMatchHeader(etag?: string | null): Record<string, string> {
+  const trimmed = etag?.trim() ?? "";
+  if (!trimmed) {
+    throw new Error("缺少有效版本号，请刷新后重试。");
   }
 
   return {
-    "If-Match": formatStrongEtag(etag),
+    "If-Match": formatStrongEtag(trimmed),
   };
 }
 
@@ -81,7 +82,7 @@ export async function putAgentProvider({
           auditReason ?? `更新模型提供方 ${provider}`,
           createRequestId("web-agent"),
         ),
-        ...buildOptionalIfMatchHeader(etag),
+        ...buildRequiredIfMatchHeader(etag),
       },
     },
   );
@@ -113,7 +114,7 @@ export async function putAgentProviderCredential({
           auditReason ?? `更新模型提供方凭据 ${provider}`,
           createRequestId("web-agent"),
         ),
-        ...buildOptionalIfMatchHeader(etag),
+        ...buildRequiredIfMatchHeader(etag),
       },
     },
   );

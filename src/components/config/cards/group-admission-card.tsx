@@ -592,21 +592,25 @@ function RuntimeStatusRow({
   }
 
   const configuredRevision = statusData.configured_revision ?? persistedRevision;
-  const effectiveLabel =
-    statusData.effective_revision !== null
-      ? `v${statusData.effective_revision}`
-      : "无";
+  const hasKnownEffectiveRevision =
+    statusData.effective_revision !== null &&
+    statusData.effective_revision !== undefined;
+  const effectiveLabel = hasKnownEffectiveRevision
+    ? `v${statusData.effective_revision}`
+    : SETTINGS_TEXT_COPY["config.unknown-apply"];
 
   const isEffective =
     statusData.status === "ready" &&
-    (statusData.effective_revision === null ||
-      statusData.effective_revision === configuredRevision);
+    hasKnownEffectiveRevision &&
+    statusData.effective_revision === configuredRevision;
 
-  const statusText = isEffective
-    ? `当前运行状态：${SETTINGS_TEXT_COPY["config.apply-immediate"]}（${statusData.status}）`
-    : `${SETTINGS_TEXT_COPY["config.pending-apply"]}（${statusData.status}${
-        statusData.problem_code ? `: ${statusData.problem_code}` : ""
-      }）`;
+  const statusText = !hasKnownEffectiveRevision
+    ? SETTINGS_TEXT_COPY["config.unknown-apply"]
+    : isEffective
+      ? `当前运行状态：${SETTINGS_TEXT_COPY["config.apply-immediate"]}（${statusData.status}）`
+      : `${SETTINGS_TEXT_COPY["config.pending-apply"]}（${statusData.status}${
+          statusData.problem_code ? `: ${statusData.problem_code}` : ""
+        }）`;
 
   return (
     <div

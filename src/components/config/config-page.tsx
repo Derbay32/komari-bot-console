@@ -90,20 +90,22 @@ export async function executeCategorySwitchSave(
   readonly switched: boolean;
   readonly nextCategoryId: SettingsCategoryId;
 }> {
-  let allSucceeded = true;
   for (const controller of controllers) {
     if (!controller.isDirty) {
       continue;
     }
     const ok = await controller.save();
     if (!ok) {
-      allSucceeded = false;
+      return {
+        switched: false,
+        nextCategoryId: activeCategoryId,
+      };
     }
   }
 
   return {
-    switched: allSucceeded,
-    nextCategoryId: allSucceeded ? targetCategoryId : activeCategoryId,
+    switched: true,
+    nextCategoryId: targetCategoryId,
   };
 }
 
@@ -148,12 +150,16 @@ export function ConfigPage() {
   }, [activeDetailQueries, requiredResourceIds]);
 
   const isLoading =
-    resourcesQuery.isPending ||
+    (requiredResourceIds.length > 0 &&
+      resourcesQuery.isPending &&
+      !resourcesQuery.data) ||
     activeDetailQueries.some((query) => query.isPending && !query.data);
 
   const hasLoadError =
-    resourcesQuery.isError ||
-    activeDetailQueries.some((query) => query.isError);
+    (requiredResourceIds.length > 0 &&
+      resourcesQuery.isError &&
+      !resourcesQuery.data) ||
+    activeDetailQueries.some((query) => query.isError && !query.data);
 
   const handleReload = useCallback(() => {
     observePromise(resourcesQuery.refetch());

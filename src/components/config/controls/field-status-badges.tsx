@@ -23,10 +23,33 @@ const APPLY_MODE_LABELS: Readonly<Record<FieldApplyMode, string>> = {
   restart: SETTINGS_TEXT_COPY["config.apply-restart"],
 };
 
+/** Traverse a nested object path safely, returning undefined when absent. */
+function readNestedBadgeValue(
+  rootValue: unknown,
+  nestedPath: readonly string[] | null | undefined,
+): unknown {
+  if (!nestedPath || nestedPath.length === 0) {
+    return rootValue;
+  }
+  let current: unknown = rootValue;
+  for (const segment of nestedPath) {
+    if (
+      typeof current !== "object" ||
+      current === null ||
+      Array.isArray(current)
+    ) {
+      return undefined;
+    }
+    current = (current as Record<string, unknown>)[segment];
+  }
+  return current;
+}
+
 /** Resolve server-confirmed saved vs effective state without assuming apply. */
 export function resolveFieldStatusInfo(
   fieldName: string | null,
   detail: ConfigResourceDetail | undefined,
+  nestedPath?: readonly string[] | null,
 ): FieldStatusInfo {
   if (!fieldName || !detail) {
     return {
@@ -48,21 +71,27 @@ export function resolveFieldStatusInfo(
     fieldState?.secret ?? detail.field_metadata?.[fieldName]?.secret,
   );
 
-  const hasSavedValue =
+  const hasSavedRoot =
     (fieldState && fieldState.configured_value !== undefined) ||
     Object.prototype.hasOwnProperty.call(detail.values ?? {}, fieldName);
-  const configuredValue =
+  const rawConfiguredRoot =
     fieldState && fieldState.configured_value !== undefined
       ? fieldState.configured_value
       : detail.values?.[fieldName];
+  const configuredValue = readNestedBadgeValue(rawConfiguredRoot, nestedPath);
+  const hasSavedValue =
+    hasSavedRoot &&
+    (!nestedPath || nestedPath.length === 0 || configuredValue !== undefined);
   const savedValueText = hasSavedValue
     ? formatDisplayValue(configuredValue, isSecret)
     : null;
 
+  const rawEffectiveRoot = fieldState?.effective_value;
+  const effectiveValue = readNestedBadgeValue(rawEffectiveRoot, nestedPath);
   if (
     !fieldState ||
-    fieldState.effective_value === null ||
-    fieldState.effective_value === undefined
+    effectiveValue === null ||
+    effectiveValue === undefined
   ) {
     return {
       applyMode,
@@ -73,13 +102,10 @@ export function resolveFieldStatusInfo(
     };
   }
 
-  const effectiveValueText = formatDisplayValue(
-    fieldState.effective_value,
-    isSecret,
-  );
+  const effectiveValueText = formatDisplayValue(effectiveValue, isSecret);
   const differsFromSaved = !areConfigValuesEqual(
     configuredValue,
-    fieldState.effective_value,
+    effectiveValue,
   );
   const applyState: FieldApplyState =
     fieldState.restart_required || differsFromSaved ? "pending" : "applied";
@@ -101,7 +127,11 @@ export function FieldStatusBadges({
   readonly field: SettingsFieldSpec;
   readonly detail: ConfigResourceDetail | undefined;
 }) {
-  const info = resolveFieldStatusInfo(field.fieldName, detail);
+  const info = resolveFieldStatusInfo(
+    field.fieldName,
+    detail,
+    field.nestedPath,
+  );
 
   if (
     !info.applyModeLabel &&
