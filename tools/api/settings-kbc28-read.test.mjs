@@ -467,11 +467,15 @@ describe("KBC-28 app shell and settings read view", () => {
         "@/components/config/generic-settings-card": genericCardUrl,
       },
     );
+    const registerAllUrl = toDataUrl(`
+      import { registerBotBasicsCards } from ${JSON.stringify(botBasicsEditableUrl)};
+      export function registerAllImplementedCards(register) {
+        registerBotBasicsCards(register);
+      }
+    `);
     const registryUrl = loadTypeScriptModule(
       "src/components/config/card-registry.tsx",
-      {
-        "@/components/config/cards/bot-basics-cards": botBasicsEditableUrl,
-      },
+      {},
     );
     const categorySwitchModalUrl = loadTypeScriptModule(
       "src/components/config/category-switch-modal.tsx",
@@ -496,6 +500,7 @@ describe("KBC-28 app shell and settings read view", () => {
         "@/components/config/card-registry": registryUrl,
         "@/components/config/category-switch-modal": categorySwitchModalUrl,
         "@/components/config/cards/bot-basics-read-cards": botBasicsUrl,
+        "@/components/config/cards/register-all": registerAllUrl,
         "@/components/config/settings.module.css": cssStubUrl,
       },
     );

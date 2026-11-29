@@ -20,8 +20,10 @@ import {
   ensureAllCardsRegistered,
   getRegisteredSettingsCard,
   getRequiredResourceIdsForCategory,
+  setCardRegistryInitializer,
 } from "@/components/config/card-registry";
 import { CategorySwitchModal } from "@/components/config/category-switch-modal";
+import { registerAllImplementedCards } from "@/components/config/cards/register-all";
 import {
   BotInfoReadCard,
   CopyText,
@@ -106,6 +108,7 @@ export async function executeCategorySwitchSave(
 }
 
 export function ConfigPage() {
+  setCardRegistryInitializer(registerAllImplementedCards);
   ensureAllCardsRegistered();
 
   const [activeCategoryId, setActiveCategoryId] =

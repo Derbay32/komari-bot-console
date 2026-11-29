@@ -115,21 +115,15 @@ const botBasicsCardsUrl = loadTypeScriptModule(
     "@/components/config/generic-settings-card": genericCardUrl,
   },
 );
+const registerAllStubUrl = toDataUrl(`
+  import { registerBotBasicsCards } from ${JSON.stringify(botBasicsCardsUrl)};
+  export function registerAllImplementedCards(register) {
+    registerBotBasicsCards(register);
+  }
+`);
 const cardRegistryUrl = loadTypeScriptModule(
   "src/components/config/card-registry.tsx",
-  {
-    "@/components/config/cards/bot-basics-cards": loadTypeScriptModule(
-      "src/components/config/cards/bot-basics-cards.tsx",
-      {
-        react: reactUrl,
-        "react/jsx-runtime": jsxRuntimeUrl,
-        "@/components/config/card-registry": toDataUrl(
-          "export function registerSettingsCard() {}",
-        ),
-        "@/components/config/generic-settings-card": genericCardUrl,
-      },
-    ),
-  },
+  {},
 );
 const categorySwitchModalUrl = loadTypeScriptModule(
   "src/components/config/category-switch-modal.tsx",
@@ -975,10 +969,10 @@ describe("KBC-29 generic settings card draft isolation & rendering", () => {
 
 describe("KBC-29 category switch modal & card registration", () => {
   it("registers bot-info and favorability via ensureAllCardsRegistered()", () => {
+    registryMod.setCardRegistryInitializer(botBasicsCardsMod.registerBotBasicsCards);
     registryMod.ensureAllCardsRegistered();
     assert.equal(typeof registryMod.getRegisteredSettingsCard("bot-info"), "function");
     assert.equal(typeof registryMod.getRegisteredSettingsCard("favorability"), "function");
-    void botBasicsCardsMod;
   });
 
   it("renders CategorySwitchModal with G12..G16 copy", () => {
@@ -1019,6 +1013,7 @@ describe("KBC-29 category switch modal & card registration", () => {
         "@/components/config/card-registry": cardRegistryUrl,
         "@/components/config/category-switch-modal": categorySwitchModalUrl,
         "@/components/config/cards/bot-basics-read-cards": readCardsUrl,
+        "@/components/config/cards/register-all": registerAllStubUrl,
         "@/components/config/settings.module.css": cssStubUrl,
       },
     );
