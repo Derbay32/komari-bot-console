@@ -4,6 +4,11 @@ import { registerAgentProviderCard } from "@/components/config/cards/agent-provi
 import { registerBotBasicsCards } from "@/components/config/cards/bot-basics-cards";
 import { registerGroupAdmissionCard } from "@/components/config/cards/group-admission-card";
 import type { CardRenderer } from "@/components/config/card-registry";
+import { registerChatAndDecisionSection } from "@/lib/settings/sections/chat-and-decision";
+import { registerEntertainmentCards } from "@/lib/settings/sections/entertainment";
+import { registerKnowledgeAndHelpSection } from "@/lib/settings/sections/knowledge-and-help";
+import { registerModelAndMemorySection } from "@/lib/settings/sections/model-and-memory";
+import { registerSummarySection } from "@/lib/settings/sections/summary";
 
 let registered = false;
 
@@ -15,8 +20,13 @@ export function registerAllImplementedCards(
   }
   registered = true;
   registerBotBasicsCards(register);
+  registerChatAndDecisionSection(register);
+  registerModelAndMemorySection(register);
   registerGroupAdmissionCard();
   registerAgentProviderCard();
   registerAgentBindingCards();
+  registerKnowledgeAndHelpSection();
+  registerSummarySection(register);
+  registerEntertainmentCards(register);
   registerAccountSecurityCard();
 }
