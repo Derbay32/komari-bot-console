@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { ConfigResourceDetail } from "@/lib/hooks/use-config";
 import type { SettingsCardMeta } from "@/lib/settings/catalog";
 import type { SettingsCategoryId } from "@/lib/settings/catalog";
+import { registerBotBasicsCards } from "@/components/config/cards/bot-basics-cards";
 
 export type CardSaveAllOutcome = {
   readonly ok: boolean;
@@ -26,6 +27,7 @@ export type CardRendererProps = {
 export type CardRenderer = (props: CardRendererProps) => ReactNode;
 
 const cardRegistry = new Map<string, CardRenderer>();
+let allCardsRegistered = false;
 
 export function registerSettingsCard(cardId: string, renderer: CardRenderer): void {
   cardRegistry.set(cardId, renderer);
@@ -33,6 +35,15 @@ export function registerSettingsCard(cardId: string, renderer: CardRenderer): vo
 
 export function getRegisteredSettingsCard(cardId: string): CardRenderer | null {
   return cardRegistry.get(cardId) ?? null;
+}
+
+/** Register all implemented settings cards idempotently before slot lookup. */
+export function ensureAllCardsRegistered(): void {
+  if (allCardsRegistered) {
+    return;
+  }
+  allCardsRegistered = true;
+  registerBotBasicsCards(registerSettingsCard);
 }
 
 export function getRequiredResourceIdsForCategory(
