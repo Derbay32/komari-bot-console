@@ -612,6 +612,28 @@ export function registerEntertainmentConstraints(): void {
     },
   });
 
+  const nestedCopyFields: Record<
+    string,
+    {
+      readonly kind: "custom";
+      readonly validate: (value: unknown) => string | null;
+    }
+  > = {};
+
+  for (const actionKey of ACTION_COPY_POOL_KEYS) {
+    nestedCopyFields[`action_copy_pool.${actionKey}`] = {
+      kind: "custom",
+      validate: (value) => validateActionCopyPoolEntry(actionKey, value),
+    };
+  }
+
+  for (const finalKey of FINAL_COPY_POOL_KEYS) {
+    nestedCopyFields[`final_copy_pool.${finalKey}`] = {
+      kind: "custom",
+      validate: (value) => validateFinalCopyPoolEntry(finalKey, value),
+    };
+  }
+
   registerResourceConstraints("komari_roulette", {
     fields: {
       roulette_enabled: { kind: "boolean" },
@@ -649,6 +671,7 @@ export function registerEntertainmentConstraints(): void {
           return "终局文案配置格式无效。";
         },
       },
+      ...nestedCopyFields,
     },
     crossFieldInvariants: [
       {

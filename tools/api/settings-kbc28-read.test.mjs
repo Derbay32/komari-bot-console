@@ -439,6 +439,46 @@ describe("KBC-28 app shell and settings read view", () => {
         "@/components/config/settings.module.css": cssStubUrl,
       },
     );
+    const colorFieldControlUrl = loadTypeScriptModule(
+      "src/components/config/controls/color-field-control.tsx",
+      {
+        react: reactHref,
+        "react/jsx-runtime": jsxRuntimeHref,
+        "@/components/config/settings.module.css": cssStubUrl,
+      },
+    );
+    const rewriteRulesControlUrl = loadTypeScriptModule(
+      "src/components/config/controls/rewrite-rules-control.tsx",
+      {
+        react: reactHref,
+        "react/jsx-runtime": jsxRuntimeHref,
+        "@/lib/settings/copy": copyUrl,
+        "@/components/config/settings.module.css": cssStubUrl,
+      },
+    );
+    const secretFieldControlUrl = loadTypeScriptModule(
+      "src/components/config/controls/secret-field-control.tsx",
+      {
+        react: reactHref,
+        "react/jsx-runtime": jsxRuntimeHref,
+        "@/lib/hooks/use-config": mockUseConfigUrl,
+        "@/lib/settings/catalog": catalogUrl,
+        "@/lib/settings/copy": copyUrl,
+        "@/lib/settings/save-coordinator": saveCoordinatorUrl,
+        "@/components/config/cards/bot-basics-read-cards": botBasicsUrl,
+        "@/components/config/controls/field-status-badges": fieldStatusBadgesUrl,
+        "@/components/config/settings.module.css": cssStubUrl,
+      },
+    );
+    const stringListControlUrl = loadTypeScriptModule(
+      "src/components/config/controls/string-list-control.tsx",
+      {
+        react: reactHref,
+        "react/jsx-runtime": jsxRuntimeHref,
+        "@/lib/settings/copy": copyUrl,
+        "@/components/config/settings.module.css": cssStubUrl,
+      },
+    );
     const genericCardUrl = loadTypeScriptModule(
       "src/components/config/generic-settings-card.tsx",
       {
@@ -451,7 +491,13 @@ describe("KBC-28 app shell and settings read view", () => {
         "@/lib/settings/constraints": constraintsUrl,
         "@/lib/settings/copy": copyUrl,
         "@/lib/settings/save-coordinator": saveCoordinatorUrl,
+        "@/components/config/controls/color-field-control": colorFieldControlUrl,
         "@/components/config/controls/field-status-badges": fieldStatusBadgesUrl,
+        "@/components/config/controls/rewrite-rules-control":
+          rewriteRulesControlUrl,
+        "@/components/config/controls/secret-field-control":
+          secretFieldControlUrl,
+        "@/components/config/controls/string-list-control": stringListControlUrl,
         "@/components/config/cards/bot-basics-read-cards": botBasicsUrl,
         "@/components/config/settings.module.css": cssStubUrl,
       },

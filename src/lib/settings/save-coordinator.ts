@@ -16,6 +16,7 @@ import {
 import {
   planResourcePatchOrder,
   validateCardFields,
+  validateResourceFieldConstraint,
 } from "@/lib/settings/constraints";
 import { SETTINGS_FIELD_COPY, SETTINGS_TEXT_COPY } from "@/lib/settings/copy";
 
@@ -112,6 +113,10 @@ export function getBaselineFieldValue(
   field: SettingsFieldSpec,
   detail: ConfigResourceDetail | undefined,
 ): unknown {
+  if (field.kind === "password") {
+    return "";
+  }
+
   if (!detail || !field.fieldName) {
     return undefined;
   }
@@ -228,6 +233,7 @@ export async function executeGenericCardSave({
 
     const { specsByFieldName, targetRootValues, patchableFieldNames } =
       prepareResourceRootPatches(
+        resourceId,
         resourceDirtySpecs,
         detail,
         resolvedValues,
@@ -343,6 +349,7 @@ function filterMappedGenericFields(
   for (const field of fields) {
     if (
       (field.source !== "generic" && field.source !== "nested") ||
+      field.kind === "object" ||
       !field.resourceId ||
       !field.fieldName
     ) {
@@ -368,7 +375,16 @@ function buildResolvedDraftMap(
   const resolved: Record<string, unknown> = {};
   for (const field of fields) {
     if (Object.prototype.hasOwnProperty.call(draftValues, field.key)) {
-      resolved[field.key] = draftValues[field.key];
+      const rawDraft = draftValues[field.key];
+      if (
+        field.kind === "password" &&
+        typeof rawDraft === "string" &&
+        rawDraft.trim() === "******"
+      ) {
+        resolved[field.key] = "";
+      } else {
+        resolved[field.key] = rawDraft;
+      }
     } else {
       const detail = field.resourceId
         ? detailsByResourceId[field.resourceId]
@@ -423,6 +439,7 @@ function hasValidRevision(
 }
 
 function prepareResourceRootPatches(
+  resourceId: string,
   dirtySpecs: readonly SettingsFieldSpec[],
   detail: ConfigResourceDetail,
   resolvedValues: Readonly<Record<string, unknown>>,
@@ -471,6 +488,27 @@ function prepareResourceRootPatches(
         specs,
         "failed",
         synthesized.errorMessage,
+        fieldOutcomes,
+        fieldErrors,
+      );
+      continue;
+    }
+
+    const synthesizedError = validateResourceFieldConstraint(
+      resourceId,
+      fieldName,
+      synthesized.value,
+      {
+        ...detail.values,
+        ...targetRootValues,
+        [fieldName]: synthesized.value,
+      },
+    );
+    if (synthesizedError) {
+      markSpecsOutcome(
+        specs,
+        "failed",
+        synthesizedError,
         fieldOutcomes,
         fieldErrors,
       );

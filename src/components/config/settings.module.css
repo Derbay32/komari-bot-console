@@ -610,6 +610,56 @@
   color: var(--settings-muted);
 }
 
+.colorControl {
+  display: flex;
+  align-items: center;
+}
+
+.colorControl input[type="color"] {
+  display: block;
+  width: 64px;
+  min-width: 64px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--settings-control-border);
+  border-radius: 9px;
+  background: var(--settings-input);
+  cursor: pointer;
+}
+
+.colorControl input[type="color"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.fieldGroup {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--settings-border);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.fieldGroup > .fields {
+  gap: 14px 18px;
+}
+
+.groupHead {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .loadingBox,
 .errorBox {
   background: var(--settings-card-bg);

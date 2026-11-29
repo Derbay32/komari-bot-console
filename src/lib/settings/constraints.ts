@@ -20,6 +20,10 @@ export type FieldConstraintSpec =
       readonly max?: number;
     }
   | {
+      readonly kind: "enum";
+      readonly options: readonly string[];
+    }
+  | {
       readonly kind: "custom";
       readonly validate: (
         value: unknown,
@@ -88,23 +92,54 @@ export function getResourceConstraints(
   return resourceConstraintRegistry.get(resourceId);
 }
 
+/** Compute the constraint lookup key for a field, including dotted nested paths. */
+export function getConstraintKeyForField(field: SettingsFieldSpec): string | null {
+  if (!field.fieldName) {
+    return null;
+  }
+  if (field.nestedPath && field.nestedPath.length > 0) {
+    return `${field.fieldName}.${field.nestedPath.join(".")}`;
+  }
+  return field.fieldName;
+}
+
+/** Validate a value against a specific registered constraint key on a resource. */
+export function validateResourceFieldConstraint(
+  resourceId: string,
+  constraintKey: string,
+  value: unknown,
+  resourceValues: Readonly<Record<string, unknown>> = {},
+): string | null {
+  const spec = resourceConstraintRegistry.get(resourceId);
+  const constraint = spec?.fields[constraintKey];
+  if (!constraint) {
+    return null;
+  }
+
+  return checkFieldConstraint(constraint, value, resourceValues);
+}
+
 /** Validate a single field value against its registered constraint rule. */
 export function validateFieldValue(
   field: SettingsFieldSpec,
   value: unknown,
   resourceValues: Readonly<Record<string, unknown>> = {},
 ): string | null {
-  if (!field.resourceId || !field.fieldName) {
+  if (!field.resourceId || field.kind === "object") {
     return null;
   }
 
-  const spec = resourceConstraintRegistry.get(field.resourceId);
-  const constraint = spec?.fields[field.fieldName];
-  if (!constraint) {
+  const constraintKey = getConstraintKeyForField(field);
+  if (!constraintKey) {
     return null;
   }
 
-  return checkFieldConstraint(constraint, value, resourceValues);
+  return validateResourceFieldConstraint(
+    field.resourceId,
+    constraintKey,
+    value,
+    resourceValues,
+  );
 }
 
 /** Validate all mapped fields on a card and any applicable cross-field invariants. */
@@ -117,30 +152,33 @@ export function validateCardFields(
   const fieldsByResource = new Map<string, Map<string, SettingsFieldSpec>>();
 
   for (const field of fields) {
-    if (!field.resourceId || !field.fieldName) {
+    if (!field.resourceId || field.kind === "object") {
+      continue;
+    }
+
+    const constraintKey = getConstraintKeyForField(field);
+    if (!constraintKey) {
       continue;
     }
 
     const value = readDraftValueForField(field, draftValues);
-    if (!field.nestedPath || field.nestedPath.length === 0) {
-      let resValues = valuesByResource.get(field.resourceId);
-      if (!resValues) {
-        resValues = {};
-        valuesByResource.set(field.resourceId, resValues);
-      }
-      resValues[field.fieldName] = value;
-
-      let resFields = fieldsByResource.get(field.resourceId);
-      if (!resFields) {
-        resFields = new Map();
-        fieldsByResource.set(field.resourceId, resFields);
-      }
-      resFields.set(field.fieldName, field);
+    let resValues = valuesByResource.get(field.resourceId);
+    if (!resValues) {
+      resValues = {};
+      valuesByResource.set(field.resourceId, resValues);
     }
+    resValues[constraintKey] = value;
+
+    let resFields = fieldsByResource.get(field.resourceId);
+    if (!resFields) {
+      resFields = new Map();
+      fieldsByResource.set(field.resourceId, resFields);
+    }
+    resFields.set(constraintKey, field);
   }
 
   for (const field of fields) {
-    if (!field.resourceId || !field.fieldName) {
+    if (!field.resourceId || !field.fieldName || field.kind === "object") {
       continue;
     }
 
@@ -240,12 +278,59 @@ export function planResourcePatchOrder(
   return ordered ?? uniqueFields;
 }
 
+/** Return registered enum options for a select field constraint, if any. */
+export function getFieldEnumOptions(
+  field: SettingsFieldSpec,
+): readonly string[] | null {
+  if (!field.resourceId) {
+    return null;
+  }
+  const constraintKey = getConstraintKeyForField(field);
+  if (!constraintKey) {
+    return null;
+  }
+  const constraint = resourceConstraintRegistry.get(field.resourceId)?.fields[
+    constraintKey
+  ];
+  return constraint?.kind === "enum" ? constraint.options : null;
+}
+
 function readDraftValueForField(
   field: SettingsFieldSpec,
   draftValues: Readonly<Record<string, unknown>>,
 ): unknown {
   if (Object.prototype.hasOwnProperty.call(draftValues, field.key)) {
     return draftValues[field.key];
+  }
+
+  if (field.nestedPath && field.nestedPath.length > 0) {
+    const constraintKey = getConstraintKeyForField(field);
+    if (
+      constraintKey &&
+      Object.prototype.hasOwnProperty.call(draftValues, constraintKey)
+    ) {
+      return draftValues[constraintKey];
+    }
+
+    if (
+      field.fieldName &&
+      Object.prototype.hasOwnProperty.call(draftValues, field.fieldName)
+    ) {
+      let current: unknown = draftValues[field.fieldName];
+      for (const segment of field.nestedPath) {
+        if (
+          typeof current !== "object" ||
+          current === null ||
+          Array.isArray(current)
+        ) {
+          return undefined;
+        }
+        current = (current as Record<string, unknown>)[segment];
+      }
+      return current;
+    }
+
+    return undefined;
   }
 
   if (
@@ -291,6 +376,10 @@ function checkFieldConstraint(
       return checkNumericRange(value, constraint.min, constraint.max, true);
     case "number":
       return checkNumericRange(value, constraint.min, constraint.max, false);
+    case "enum":
+      return typeof value === "string" && constraint.options.includes(value)
+        ? null
+        : `请选择有效选项：${constraint.options.join(" / ")}`;
     case "custom":
       return constraint.validate(value, resourceValues);
   }

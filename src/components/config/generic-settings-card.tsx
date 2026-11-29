@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App as AntdApp } from "antd";
 
 import { observeCallback, observePromise } from "@/lib/async";
@@ -14,7 +14,7 @@ import {
   type SettingsCardMeta,
   type SettingsFieldSpec,
 } from "@/lib/settings/catalog";
-import { validateFieldValue } from "@/lib/settings/constraints";
+import { getFieldEnumOptions, validateFieldValue } from "@/lib/settings/constraints";
 import {
   SETTINGS_FIELD_COPY,
   SETTINGS_TEXT_COPY,
@@ -26,10 +26,28 @@ import {
   type ExecuteGenericCardSaveResult,
   type FieldSaveOutcome,
   getBaselineFieldValue,
+  isPlainObject,
 } from "@/lib/settings/save-coordinator";
 import type { CardDraftController } from "@/components/config/card-registry";
 import { CopyText } from "@/components/config/cards/bot-basics-read-cards";
+import { ColorFieldControl } from "@/components/config/controls/color-field-control";
 import { FieldStatusBadges } from "@/components/config/controls/field-status-badges";
+import {
+  fromRewriteRuleItems,
+  type RewriteRuleItem,
+  RewriteRulesControl,
+  toRewriteRuleItems,
+  validateRewriteRuleItems,
+} from "@/components/config/controls/rewrite-rules-control";
+import {
+  sanitizeSecretDraftValue,
+  SecretFieldControl,
+} from "@/components/config/controls/secret-field-control";
+import {
+  type StringListItem,
+  StringListControl,
+  toStringListItems,
+} from "@/components/config/controls/string-list-control";
 import styles from "@/components/config/settings.module.css";
 
 export type CardSaveBanner = {
@@ -254,13 +272,16 @@ export function isGenericCardDirty(
   fields: readonly SettingsFieldSpec[],
   state: GenericCardState,
 ): boolean {
-  return fields.some(
-    (field) =>
-      !areConfigValuesEqual(
-        state.draftValues[field.key],
-        state.baselineValues[field.key],
-      ),
-  );
+  return fields.some((field) => {
+    if (field.kind === "object") {
+      return false;
+    }
+    const draftValue =
+      field.kind === "password"
+        ? sanitizeSecretDraftValue(state.draftValues[field.key])
+        : state.draftValues[field.key];
+    return !areConfigValuesEqual(draftValue, state.baselineValues[field.key]);
+  });
 }
 
 /** Stateful generic settings card supporting revision-safe partial saves. */
@@ -325,15 +346,36 @@ export function GenericSettingsCard({
     [fields, state],
   );
 
+  const [rowValidationErrors, setRowValidationErrors] = useState<
+    Readonly<Record<string, string>>
+  >({});
+
   const handleFieldChange = useCallback(
-    (field: SettingsFieldSpec, nextValue: unknown) => {
+    (
+      field: SettingsFieldSpec,
+      nextValue: unknown,
+      inlineRowError?: string | null,
+    ) => {
       setDraftOverrides((prev) => ({
         ...prev,
         [field.key]: nextValue,
       }));
+      setRowValidationErrors((prev) => {
+        if (inlineRowError === undefined && !prev[field.key]) {
+          return prev;
+        }
+        const next = { ...prev };
+        if (inlineRowError) {
+          next[field.key] = inlineRowError;
+        } else {
+          delete next[field.key];
+        }
+        return next;
+      });
       setValidationErrors((prev) => {
         const next = { ...prev };
-        const fieldError = validateFieldValue(field, nextValue);
+        const fieldError =
+          inlineRowError || validateFieldValue(field, nextValue);
         if (fieldError) {
           next[field.key] = fieldError;
         } else {
@@ -358,11 +400,22 @@ export function GenericSettingsCard({
     setDraftOverrides({});
     setFieldOutcomes({});
     setValidationErrors({});
+    setRowValidationErrors({});
     setSaveBanner(null);
   }, []);
 
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (isSaving) {
+      return false;
+    }
+
+    if (Object.keys(rowValidationErrors).length > 0) {
+      setValidationErrors((prev) => ({ ...prev, ...rowValidationErrors }));
+      setSaveBanner({
+        status: "validation_error",
+        title: SETTINGS_TEXT_COPY["save.field-failed"],
+        message: SETTINGS_TEXT_COPY["save.failed"],
+      });
       return false;
     }
 
@@ -431,6 +484,7 @@ export function GenericSettingsCard({
     isSaving,
     onNotifySuccess,
     patchField,
+    rowValidationErrors,
     state.draftValues,
     updateFieldMutation,
   ]);
@@ -476,10 +530,15 @@ export function GenericSettingsCardView({
     Record<string, ConfigResourceDetail | undefined>
   >;
   readonly state: GenericCardState;
-  readonly onFieldChange: (field: SettingsFieldSpec, nextValue: unknown) => void;
+  readonly onFieldChange: (
+    field: SettingsFieldSpec,
+    nextValue: unknown,
+    inlineRowError?: string | null,
+  ) => void;
   readonly onSave: () => void;
 }) {
   const isDirty = isGenericCardDirty(fields, state);
+  const renderedSections = buildCardFieldSections(fields);
 
   return (
     <article
@@ -501,7 +560,56 @@ export function GenericSettingsCardView({
       </p>
 
       <div className={styles.fields}>
-        {fields.map((field) => {
+        {renderedSections.map((section) => {
+          if (section.kind === "object") {
+            const groupCopy = SETTINGS_FIELD_COPY[section.header.key];
+            const groupTitleId = `group-${section.header.key.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+            return (
+              <section
+                key={section.header.key}
+                className={styles.fieldGroup}
+                data-field-key={section.header.key}
+                data-field-kind="object"
+                aria-labelledby={groupTitleId}
+              >
+                <div className={styles.groupHead}>
+                  <h4 id={groupTitleId} className={styles.groupTitle}>
+                    {groupCopy.label}
+                  </h4>
+                  {groupCopy.description.length > 0 ? (
+                    <p className={styles.fieldHelp}>
+                      <CopyText text={groupCopy.description} />
+                    </p>
+                  ) : null}
+                </div>
+                {section.children.length > 0 ? (
+                  <div className={styles.fields}>
+                    {section.children.map((field) => {
+                      const detail = field.resourceId
+                        ? detailsByResourceId[field.resourceId]
+                        : undefined;
+                      return (
+                        <EditableFieldRow
+                          key={field.key}
+                          field={field}
+                          detail={detail}
+                          value={state.draftValues[field.key]}
+                          validationError={state.validationErrors[field.key]}
+                          outcome={state.fieldOutcomes[field.key]}
+                          disabled={state.isSaving}
+                          onChange={(nextValue, inlineRowError) =>
+                            onFieldChange(field, nextValue, inlineRowError)
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </section>
+            );
+          }
+
+          const field = section.field;
           const detail = field.resourceId
             ? detailsByResourceId[field.resourceId]
             : undefined;
@@ -514,7 +622,9 @@ export function GenericSettingsCardView({
               validationError={state.validationErrors[field.key]}
               outcome={state.fieldOutcomes[field.key]}
               disabled={state.isSaving}
-              onChange={(nextValue) => onFieldChange(field, nextValue)}
+              onChange={(nextValue, inlineRowError) =>
+                onFieldChange(field, nextValue, inlineRowError)
+              }
             />
           );
         })}
@@ -577,10 +687,14 @@ function EditableFieldRow({
   readonly validationError: string | undefined;
   readonly outcome: FieldSaveOutcome | undefined;
   readonly disabled: boolean;
-  readonly onChange: (nextValue: unknown) => void;
+  readonly onChange: (
+    nextValue: unknown,
+    inlineRowError?: string | null,
+  ) => void;
 }) {
   const copy = SETTINGS_FIELD_COPY[field.key];
   const controlId = `field-${field.key.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+  const labelId = `${controlId}-label`;
   const helpId = `${controlId}-help`;
   const hasDescription = copy.description.length > 0;
   const hasError = Boolean(
@@ -588,6 +702,26 @@ function EditableFieldRow({
       outcome?.status === "failed" ||
       outcome?.status === "unknown",
   );
+  const feedback = renderFieldFeedback(validationError, outcome);
+
+  if (field.kind === "password") {
+    return (
+      <SecretFieldControl
+        field={field}
+        detail={detail}
+        value={value}
+        validationError={validationError}
+        outcome={outcome}
+        disabled={disabled}
+        onChange={(nextValue) => onChange(nextValue)}
+        feedback={feedback}
+      />
+    );
+  }
+
+  const placeholderText = field.placeholderKey
+    ? SETTINGS_TEXT_COPY[field.placeholderKey]
+    : undefined;
 
   const renderControl = () => {
     if (field.kind === "toggle") {
@@ -637,6 +771,72 @@ function EditableFieldRow({
       );
     }
 
+    if (field.kind === "color") {
+      return (
+        <ColorFieldControl
+          id={controlId}
+          label={copy.label}
+          value={value}
+          ariaDescribedBy={hasDescription ? helpId : undefined}
+          ariaInvalid={hasError}
+          disabled={disabled}
+          onChange={(nextColor) => onChange(nextColor)}
+        />
+      );
+    }
+
+    if (field.kind === "select") {
+      const selectValue = typeof value === "string" ? value : "";
+      const options = getFieldEnumOptions(field) ?? (selectValue ? [selectValue] : []);
+      return (
+        <select
+          id={controlId}
+          className={styles.selectInput}
+          value={selectValue}
+          aria-describedby={hasDescription ? helpId : undefined}
+          aria-invalid={hasError || undefined}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      );
+    }
+
+    if (field.kind === "list") {
+      return (
+        <GenericListFieldEditor
+          field={field}
+          fieldLabel={copy.label}
+          value={value}
+          ariaLabelledBy={labelId}
+          ariaDescribedBy={hasDescription ? helpId : undefined}
+          placeholder={placeholderText}
+          disabled={disabled}
+          onChange={(nextList) => onChange(nextList)}
+        />
+      );
+    }
+
+    if (field.kind === "pairs") {
+      return (
+        <GenericPairsFieldEditor
+          fieldLabel={copy.label}
+          value={value}
+          ariaLabelledBy={labelId}
+          ariaDescribedBy={hasDescription ? helpId : undefined}
+          disabled={disabled}
+          onChange={(nextRecord, inlineError) =>
+            onChange(nextRecord, inlineError)
+          }
+        />
+      );
+    }
+
     const textValue = typeof value === "string" ? value : "";
     return (
       <input
@@ -644,6 +844,7 @@ function EditableFieldRow({
         type="text"
         className={styles.textInput}
         value={textValue}
+        placeholder={placeholderText}
         aria-describedby={hasDescription ? helpId : undefined}
         aria-invalid={hasError || undefined}
         disabled={disabled}
@@ -651,8 +852,6 @@ function EditableFieldRow({
       />
     );
   };
-
-  const feedback = renderFieldFeedback(validationError, outcome);
 
   if (field.kind === "toggle") {
     return (
@@ -678,6 +877,8 @@ function EditableFieldRow({
     );
   }
 
+  const isCompositeControl = field.kind === "list" || field.kind === "pairs";
+
   return (
     <div
       className={`${styles.field}${field.wide ? ` ${styles.fieldWide}` : ""}`}
@@ -685,19 +886,203 @@ function EditableFieldRow({
       data-field-kind={field.kind}
     >
       <div className={styles.fieldText}>
-        <label className={styles.fieldLabel} htmlFor={controlId}>
-          {copy.label}
-        </label>
+        {isCompositeControl ? (
+          <div id={labelId} className={styles.fieldLabel}>
+            {copy.label}
+          </div>
+        ) : (
+          <label className={styles.fieldLabel} htmlFor={controlId}>
+            {copy.label}
+          </label>
+        )}
         {hasDescription ? (
           <p className={styles.fieldHelp} id={helpId}>
             <CopyText text={copy.description} />
           </p>
         ) : null}
       </div>
-      <div className={styles.control}>{renderControl()}</div>
+      {isCompositeControl ? (
+        renderControl()
+      ) : (
+        <div className={styles.control}>{renderControl()}</div>
+      )}
       <FieldStatusBadges field={field} detail={detail} />
       {feedback}
     </div>
+  );
+}
+
+type CardFieldSection =
+  | { readonly kind: "field"; readonly field: SettingsFieldSpec }
+  | {
+      readonly kind: "object";
+      readonly header: SettingsFieldSpec;
+      readonly children: readonly SettingsFieldSpec[];
+    };
+
+function buildCardFieldSections(
+  fields: readonly SettingsFieldSpec[],
+): readonly CardFieldSection[] {
+  const sections: CardFieldSection[] = [];
+  let index = 0;
+
+  while (index < fields.length) {
+    const field = fields[index];
+    if (field.kind === "object" && field.fieldName) {
+      const children: SettingsFieldSpec[] = [];
+      let cursor = index + 1;
+      while (cursor < fields.length) {
+        const candidate = fields[cursor];
+        if (
+          candidate.fieldName === field.fieldName &&
+          candidate.nestedPath &&
+          candidate.nestedPath.length > 0
+        ) {
+          children.push(candidate);
+          cursor += 1;
+        } else {
+          break;
+        }
+      }
+      sections.push({ kind: "object", header: field, children });
+      index = cursor;
+      continue;
+    }
+
+    sections.push({ kind: "field", field });
+    index += 1;
+  }
+
+  return sections;
+}
+
+function normalizeStringArrayValue(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.map((item) => (typeof item === "string" ? item : String(item ?? "")));
+}
+
+function GenericListFieldEditor({
+  field,
+  fieldLabel,
+  value,
+  ariaLabelledBy,
+  ariaDescribedBy,
+  placeholder,
+  disabled,
+  onChange,
+}: {
+  readonly field: SettingsFieldSpec;
+  readonly fieldLabel: string;
+  readonly value: unknown;
+  readonly ariaLabelledBy: string;
+  readonly ariaDescribedBy?: string;
+  readonly placeholder?: string;
+  readonly disabled: boolean;
+  readonly onChange: (nextList: string[]) => void;
+}) {
+  const normalized = useMemo(() => normalizeStringArrayValue(value), [value]);
+  const [items, setItems] = useState<readonly StringListItem[]>(() =>
+    toStringListItems(normalized),
+  );
+  const lastEmittedRef = useRef<readonly string[]>(normalized);
+
+  useEffect(() => {
+    if (!areConfigValuesEqual(normalized, lastEmittedRef.current)) {
+      lastEmittedRef.current = normalized;
+      setItems(toStringListItems(normalized));
+    }
+  }, [normalized]);
+
+  const addLabel =
+    field.resourceId === "komari_roulette"
+      ? SETTINGS_TEXT_COPY.G07
+      : SETTINGS_TEXT_COPY["list.add-item"];
+
+  return (
+    <StringListControl
+      fieldLabel={fieldLabel}
+      items={items}
+      ariaLabelledBy={ariaLabelledBy}
+      ariaDescribedBy={ariaDescribedBy}
+      addLabel={addLabel}
+      placeholder={placeholder}
+      disabled={disabled}
+      onChange={(nextItems) => {
+        const nextValues = nextItems.map((item) => item.value);
+        lastEmittedRef.current = nextValues;
+        setItems(nextItems);
+        onChange(nextValues);
+      }}
+    />
+  );
+}
+
+function normalizePairsRecord(value: unknown): Record<string, string> {
+  if (!isPlainObject(value)) {
+    return {};
+  }
+  const normalized: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    normalized[key] = typeof entry === "string" ? entry : String(entry ?? "");
+  }
+  return normalized;
+}
+
+function GenericPairsFieldEditor({
+  fieldLabel,
+  value,
+  ariaLabelledBy,
+  ariaDescribedBy,
+  disabled,
+  onChange,
+}: {
+  readonly fieldLabel: string;
+  readonly value: unknown;
+  readonly ariaLabelledBy: string;
+  readonly ariaDescribedBy?: string;
+  readonly disabled: boolean;
+  readonly onChange: (
+    nextRecord: Record<string, string>,
+    inlineRowError: string | null,
+  ) => void;
+}) {
+  const normalized = useMemo(() => normalizePairsRecord(value), [value]);
+  const [items, setItems] = useState<readonly RewriteRuleItem[]>(() =>
+    toRewriteRuleItems(normalized),
+  );
+  const [rowErrors, setRowErrors] = useState<Readonly<Record<string, string>>>(
+    {},
+  );
+  const lastEmittedRef = useRef<Readonly<Record<string, string>>>(normalized);
+
+  useEffect(() => {
+    if (!areConfigValuesEqual(normalized, lastEmittedRef.current)) {
+      lastEmittedRef.current = normalized;
+      setItems(toRewriteRuleItems(normalized));
+      setRowErrors({});
+    }
+  }, [normalized]);
+
+  return (
+    <RewriteRulesControl
+      fieldLabel={fieldLabel}
+      items={items}
+      ariaLabelledBy={ariaLabelledBy}
+      ariaDescribedBy={ariaDescribedBy}
+      disabled={disabled}
+      rowErrors={rowErrors}
+      onChange={(nextItems) => {
+        const validation = validateRewriteRuleItems(nextItems);
+        const nextRecord = fromRewriteRuleItems(nextItems);
+        const firstError = Object.values(validation.rowErrors)[0] ?? null;
+        lastEmittedRef.current = nextRecord;
+        setItems(nextItems);
+        setRowErrors(validation.rowErrors);
+        onChange(nextRecord, firstError);
+      }}
+    />
   );
 }
 

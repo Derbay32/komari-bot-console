@@ -89,6 +89,32 @@ const cardRegistryUrl = loadTypeScriptModule(
   "src/components/config/card-registry.tsx",
   {},
 );
+const colorFieldControlUrl = loadTypeScriptModule(
+  "src/components/config/controls/color-field-control.tsx",
+  {
+    react: reactUrl,
+    "react/jsx-runtime": jsxRuntimeUrl,
+    "@/components/config/settings.module.css": cssStubUrl,
+  },
+);
+const rewriteRulesControlUrl = loadTypeScriptModule(
+  "src/components/config/controls/rewrite-rules-control.tsx",
+  {
+    react: reactUrl,
+    "react/jsx-runtime": jsxRuntimeUrl,
+    "@/lib/settings/copy": copyUrl,
+    "@/components/config/settings.module.css": cssStubUrl,
+  },
+);
+const stringListControlUrl = loadTypeScriptModule(
+  "src/components/config/controls/string-list-control.tsx",
+  {
+    react: reactUrl,
+    "react/jsx-runtime": jsxRuntimeUrl,
+    "@/lib/settings/copy": copyUrl,
+    "@/components/config/settings.module.css": cssStubUrl,
+  },
+);
 const genericCardUrl = loadTypeScriptModule(
   "src/components/config/generic-settings-card.tsx",
   {
@@ -102,7 +128,12 @@ const genericCardUrl = loadTypeScriptModule(
     "@/lib/settings/copy": copyUrl,
     "@/lib/settings/save-coordinator": saveCoordinatorUrl,
     "@/components/config/card-registry": cardRegistryUrl,
+    "@/components/config/controls/color-field-control": colorFieldControlUrl,
     "@/components/config/controls/field-status-badges": fieldStatusBadgesUrl,
+    "@/components/config/controls/rewrite-rules-control":
+      rewriteRulesControlUrl,
+    "@/components/config/controls/secret-field-control": secretFieldControlUrl,
+    "@/components/config/controls/string-list-control": stringListControlUrl,
     "@/components/config/cards/bot-basics-read-cards": readCardsUrl,
     "@/components/config/settings.module.css": cssStubUrl,
   },
