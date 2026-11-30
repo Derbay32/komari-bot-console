@@ -9,15 +9,18 @@ import {
   type ConsoleAuthConfig,
 } from "./auth-config";
 import { getConsoleDatabase } from "./database";
-import { verifyConsolePassword } from "./password";
+import { hashConsolePassword, verifyConsolePassword } from "./password";
 
 export const CONSOLE_SESSION_COOKIE_NAME = "komari_console_session";
 export const CONSOLE_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
 const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const MAX_LOGIN_BODY_BYTES = 4096;
+const MAX_CHANGE_PASSWORD_BODY_BYTES = 16 * 1024;
 const MAX_LOGIN_USERNAME_LENGTH = 128;
 const MAX_LOGIN_PASSWORD_LENGTH = 1024;
+const MIN_NEW_PASSWORD_LENGTH = 15;
+const MAX_NEW_PASSWORD_LENGTH = 128;
 const LOGIN_WINDOW_MS = 60 * 1000;
 const MAX_FAILED_LOGINS = 10;
 const LOGIN_ATTEMPT_SCOPE = "admin";
@@ -30,6 +33,14 @@ const ORIGIN_REJECTED_MESSAGE = "请求来源校验失败。";
 const LOGIN_FAILED_MESSAGE = "登录失败，请稍后重试。";
 const LOGIN_THROTTLED_MESSAGE = "登录尝试过于频繁，请稍后再试。";
 const REMINDER_DISMISS_FAILED_MESSAGE = "保存提醒状态失败，请稍后重试。";
+const CURRENT_PASSWORD_REQUIRED_MESSAGE = "输入当前密码。";
+const NEW_PASSWORD_REQUIRED_MESSAGE = "输入新密码。";
+const CONFIRM_PASSWORD_REQUIRED_MESSAGE = "再次输入新密码。";
+const PASSWORD_LENGTH_MESSAGE = "新密码长度必须为 15 至 128 个字符。";
+const PASSWORD_MISMATCH_MESSAGE = "两次输入的新密码不一致。";
+const PASSWORD_SAME_MESSAGE = "新密码必须与当前密码不同。";
+const CURRENT_PASSWORD_INVALID_MESSAGE = "当前密码不正确。";
+const PASSWORD_CHANGE_FAILED_MESSAGE = "密码修改失败。";
 
 export type ConsoleAuthorization =
   | { authorized: true; username: string }
@@ -341,6 +352,122 @@ export async function dismissInitialPasswordReminderConsole(
   return jsonResponse({ reminderDismissed: true }, 200);
 }
 
+/**
+ * Change the console administrator password for an authenticated session.
+ * Password verification and scrypt hashing run outside the SQLite write lock;
+ * inside BEGIN IMMEDIATE we re-verify the credential fingerprint and session
+ * so a concurrent password change or CLI reset cannot be overwritten.
+ */
+export async function changePasswordConsole(request: Request) {
+  let config: ConsoleAuthConfig;
+
+  try {
+    config = getConsoleAuthConfig();
+  } catch {
+    return configUnavailableResponse();
+  }
+
+  if (!hasAcceptedOrigin(request, config)) {
+    return originRejectedResponse();
+  }
+
+  const token = readSessionToken(request.headers.get("cookie"));
+  const session = token ? readSession(config, token) : null;
+
+  if (!token || !session) {
+    return unauthenticatedResponse();
+  }
+
+  let payload: ChangePasswordValidationResult;
+
+  try {
+    payload = await readChangePasswordPayload(request);
+  } catch {
+    return jsonResponse({ message: PASSWORD_CHANGE_FAILED_MESSAGE }, 500);
+  }
+
+  if (!payload.ok) {
+    return jsonResponse({ message: payload.message }, 400);
+  }
+
+  let passwordMatches: boolean;
+
+  try {
+    passwordMatches =
+      payload.currentPassword.length <= MAX_LOGIN_PASSWORD_LENGTH &&
+      (await verifyConsolePassword(
+        payload.currentPassword,
+        config.passwordHash,
+      ));
+  } catch {
+    return jsonResponse({ message: PASSWORD_CHANGE_FAILED_MESSAGE }, 500);
+  }
+
+  if (!passwordMatches) {
+    return jsonResponse({ message: CURRENT_PASSWORD_INVALID_MESSAGE }, 401);
+  }
+
+  let nextPasswordHash: string;
+
+  try {
+    nextPasswordHash = await hashConsolePassword(payload.newPassword);
+  } catch {
+    return jsonResponse({ message: PASSWORD_CHANGE_FAILED_MESSAGE }, 500);
+  }
+
+  let database: ReturnType<typeof getConsoleDatabase>;
+
+  try {
+    database = getConsoleDatabase(config.databasePath);
+  } catch {
+    return jsonResponse({ message: PASSWORD_CHANGE_FAILED_MESSAGE }, 500);
+  }
+
+  const verifiedFingerprint = createCredentialFingerprint(config);
+  let sessionCurrent = false;
+
+  try {
+    database.exec("BEGIN IMMEDIATE");
+
+    const now = Date.now();
+    const currentConfig = getConsoleAuthConfig();
+
+    if (
+      createCredentialFingerprint(currentConfig) === verifiedFingerprint &&
+      readSession(currentConfig, token, now) !== null
+    ) {
+      database
+        .prepare(
+          `UPDATE console_admin_account
+           SET password_hash = ?,
+               is_random_initial_password = 0,
+               reminder_dismissed = 0,
+               updated_at = ?
+           WHERE id = 1`,
+        )
+        .run(nextPasswordHash, now);
+      database.prepare("DELETE FROM console_sessions").run();
+      sessionCurrent = true;
+    }
+
+    database.exec(sessionCurrent ? "COMMIT" : "ROLLBACK");
+  } catch (error) {
+    rollbackQuietly(database);
+
+    return error instanceof ConsoleConfigError
+      ? configUnavailableResponse()
+      : jsonResponse({ message: PASSWORD_CHANGE_FAILED_MESSAGE }, 500);
+  }
+
+  if (!sessionCurrent) {
+    return unauthenticatedResponse();
+  }
+
+  const response = jsonResponse({ ok: true }, 200);
+  clearSessionCookie(response, config);
+  return response;
+}
+
 function reserveLoginAttempt(
   database: ReturnType<typeof getConsoleDatabase>,
   now: number,
@@ -489,22 +616,60 @@ function readSessionToken(cookieHeader: string | null) {
   return null;
 }
 
+type ChangePasswordValidationResult =
+  | { currentPassword: string; newPassword: string; ok: true }
+  | { message: string; ok: false };
+
+async function readChangePasswordPayload(
+  request: Request,
+): Promise<ChangePasswordValidationResult> {
+  const parsed = await readBoundedJsonObject(
+    request,
+    MAX_CHANGE_PASSWORD_BODY_BYTES,
+  );
+
+  if (!parsed) {
+    return { message: PASSWORD_CHANGE_FAILED_MESSAGE, ok: false };
+  }
+
+  const currentPassword = Reflect.get(parsed, "currentPassword");
+  const newPassword = Reflect.get(parsed, "newPassword");
+  const confirmPassword = Reflect.get(parsed, "confirmPassword");
+
+  if (typeof currentPassword !== "string" || currentPassword.length === 0) {
+    return { message: CURRENT_PASSWORD_REQUIRED_MESSAGE, ok: false };
+  }
+
+  if (typeof newPassword !== "string" || newPassword.length === 0) {
+    return { message: NEW_PASSWORD_REQUIRED_MESSAGE, ok: false };
+  }
+
+  if (typeof confirmPassword !== "string" || confirmPassword.length === 0) {
+    return { message: CONFIRM_PASSWORD_REQUIRED_MESSAGE, ok: false };
+  }
+
+  if (
+    newPassword.length < MIN_NEW_PASSWORD_LENGTH ||
+    newPassword.length > MAX_NEW_PASSWORD_LENGTH
+  ) {
+    return { message: PASSWORD_LENGTH_MESSAGE, ok: false };
+  }
+
+  if (newPassword !== confirmPassword) {
+    return { message: PASSWORD_MISMATCH_MESSAGE, ok: false };
+  }
+
+  if (newPassword === currentPassword) {
+    return { message: PASSWORD_SAME_MESSAGE, ok: false };
+  }
+
+  return { currentPassword, newPassword, ok: true };
+}
+
 async function readLoginPayload(request: Request) {
-  const text = await readBoundedText(request, MAX_LOGIN_BODY_BYTES);
+  const parsed = await readBoundedJsonObject(request, MAX_LOGIN_BODY_BYTES);
 
-  if (text === null) {
-    return null;
-  }
-
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return null;
-  }
-
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+  if (!parsed) {
     return null;
   }
 
@@ -523,6 +688,28 @@ async function readLoginPayload(request: Request) {
   }
 
   return { password, username };
+}
+
+async function readBoundedJsonObject(request: Request, limit: number) {
+  const text = await readBoundedText(request, limit);
+
+  if (text === null) {
+    return null;
+  }
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return null;
+  }
+
+  return parsed;
 }
 
 async function readBoundedText(request: Request, limit: number) {

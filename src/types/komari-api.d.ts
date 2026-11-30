@@ -926,6 +926,26 @@ export interface components {
         /** @enum {string} */
         BusinessRoute: "none" | "chat" | "summary";
         /**
+         * ConfigErrorDetail
+         * @description 通用配置接口的封闭错误详情。
+         */
+        ConfigErrorDetail: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "resource_not_found" | "precondition_required" | "invalid_if_match" | "revision_conflict" | "unknown_field" | "invalid_request" | "invalid_field_value" | "storage_unavailable" | "internal_error";
+            /** Message */
+            message: string;
+        };
+        /**
+         * ConfigErrorResponse
+         * @description 通用配置接口的统一错误响应外壳。
+         */
+        ConfigErrorResponse: {
+            detail: components["schemas"]["ConfigErrorDetail"];
+        };
+        /**
          * ConfigFieldMetadata
          * @description 配置字段的安全与生效方式元数据。
          */
@@ -982,7 +1002,7 @@ export interface components {
         };
         /**
          * ConfigResourceDetail
-         * @description 配置资源详情。
+         * @description 配置资源详情（绑定同一持久化快照的修订号与更新时间）。
          */
         ConfigResourceDetail: {
             /** Resource Id */
@@ -1003,6 +1023,13 @@ export interface components {
             };
             /** Sections */
             sections: components["schemas"]["ConfigSectionDescriptor"][];
+            /** Revision */
+            revision: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
             /** Values */
             values: {
                 [key: string]: unknown;
@@ -1138,7 +1165,7 @@ export interface components {
              * Runtime Status
              * @enum {string}
              */
-            runtime_status: "ready" | "disabled" | "failed";
+            runtime_status: "ready" | "failed";
             reason_code: components["schemas"]["DecisionReason"];
             /**
              * Last Request Status
@@ -3357,6 +3384,15 @@ export interface operations {
                     "application/json": components["schemas"]["ConfigResourceListResponse"];
                 };
             };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
         };
     };
     get_config_resource_api_v2_komari_management_config_resources__resource_id__get: {
@@ -3379,13 +3415,40 @@ export interface operations {
                     "application/json": components["schemas"]["ConfigResourceDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
                 };
             };
         };
@@ -3413,13 +3476,40 @@ export interface operations {
                     "application/json": components["schemas"]["ConfigResourceDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
                 };
             };
         };
@@ -3427,7 +3517,8 @@ export interface operations {
     update_config_field_api_v2_komari_management_config_resources__resource_id__fields__field_name__patch: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
+                "If-Match": string;
                 "X-Komari-Change-Reason"?: string | null;
                 "X-Request-ID"?: string | null;
             };
@@ -3452,13 +3543,58 @@ export interface operations {
                     "application/json": components["schemas"]["ConfigResourceDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigErrorResponse"];
                 };
             };
         };

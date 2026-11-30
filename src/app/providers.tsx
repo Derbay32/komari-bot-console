@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { App as AntdApp, ConfigProvider, theme } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -9,13 +9,19 @@ import { ThemeProvider, useTheme } from "next-themes";
 
 import { getQueryClient } from "@/lib/query-client";
 
+const emptySubscribe = () => () => undefined;
+
 function ThemedAntdProvider({ children }: { children: React.ReactNode }) {
   const { resolvedTheme } = useTheme();
+  // Match the server's tokens during hydration before applying the browser theme.
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
-  const isDark = resolvedTheme === "dark";
+  const isDark = mounted && resolvedTheme === "dark";
   const antdTheme = useMemo(
     () => ({
       algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+      // Keep extracted SSR light rules from overriding client-side dark variables.
+      cssVar: { key: isDark ? "console-dark" : "console-light" },
       token: {
         colorPrimary: isDark ? "#C76B7D" : "#943A4D",
         colorLink: isDark ? "#C76B7D" : "#943A4D",
