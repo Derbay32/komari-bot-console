@@ -29,7 +29,7 @@ Komari 机器人的管理后台，用于管理知识库。
 NEXT_PUBLIC_APP_NAME=Komari 管理后台
 KOMARI_API_ORIGIN=http://127.0.0.1:8880
 KOMARI_API_BEARER_TOKEN=你的令牌
-KOMARI_OPENAPI_URL=http://127.0.0.1:8880/api/komari-management/openapi.json
+KOMARI_OPENAPI_URL=http://127.0.0.1:8880/api/openapi.json
 CONSOLE_PUBLIC_ORIGIN=http://localhost:3000
 CONSOLE_DATABASE_PATH=/absolute/path/to/komari-console.sqlite
 ```
