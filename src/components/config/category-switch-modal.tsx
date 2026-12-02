@@ -9,6 +9,8 @@ import { SETTINGS_TEXT_COPY } from "@/lib/settings/copy";
 export type CategorySwitchModalProps = {
   readonly open: boolean;
   readonly isSaving: boolean;
+  readonly title?: string;
+  readonly description?: string;
   readonly onCancel: () => void;
   readonly onDiscardAndSwitch: () => void;
   readonly onSaveAndSwitch: () => Promise<void>;
@@ -18,6 +20,8 @@ export type CategorySwitchModalProps = {
 export function CategorySwitchModal({
   open,
   isSaving,
+  title = SETTINGS_TEXT_COPY.G12,
+  description = SETTINGS_TEXT_COPY.G13,
   onCancel,
   onDiscardAndSwitch,
   onSaveAndSwitch,
@@ -30,7 +34,7 @@ export function CategorySwitchModal({
   return (
     <Modal
       open={open}
-      title={SETTINGS_TEXT_COPY.G12}
+      title={title}
       onCancel={isSaving ? undefined : onCancel}
       closable={!isSaving}
       mask={{ closable: !isSaving }}
@@ -58,7 +62,7 @@ export function CategorySwitchModal({
         </Button>,
       ]}
     >
-      <p>{SETTINGS_TEXT_COPY.G13}</p>
+      <p>{description}</p>
     </Modal>
   );
 }

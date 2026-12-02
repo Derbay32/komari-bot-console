@@ -32,14 +32,14 @@ const routeMap: Record<string, string> = {
   "/help": "help",
   "/announce": "announce",
   "/bans": "bans",
-  "/prompt/main": "prompt-main",
+  "/prompt": "prompt",
   "/config": "config",
 };
 
 const CONFIG_ROUTE = "/config" as Route;
 const ANNOUNCE_ROUTE = "/announce" as Route;
 const BANS_ROUTE = "/bans" as Route;
-const PROMPT_MAIN_ROUTE = "/prompt/main" as Route;
+const PROMPT_ROUTE = "/prompt" as Route;
 const HELP_ROUTE = "/help" as Route;
 
 const emptySubscribe = () => () => undefined;
@@ -84,10 +84,7 @@ const menuItems: ItemType[] = [
   {
     key: "prompt",
     icon: <DeploymentUnitOutlined />,
-    label: "提示词管理",
-    children: [
-      { key: "prompt-main", label: <Link href={PROMPT_MAIN_ROUTE}>主提示词</Link> },
-    ],
+    label: <Link href={PROMPT_ROUTE}>提示词管理</Link>,
   },
   {
     key: "config",
@@ -194,7 +191,6 @@ export function AppShell({
           className="console-menu"
           mode="inline"
           selectedKeys={[selectedKey]}
-          defaultOpenKeys={["prompt"]}
           items={menuItems}
           onClick={() => setMobileNavOpen(false)}
         />
