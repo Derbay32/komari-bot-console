@@ -4,7 +4,7 @@
  */
 
 export const COPY_SOURCE_SHA256 =
-  "de56e0f0df3dad6676eeaad6a0b5f5ba75c444710df9bae7ed05fb377fdb4529";
+  "c29cce2b23f2603aed0e8cd04cde7366613cc63f1880820acbaf7397877c10e8";
 
 export const PROTOTYPE_SOURCE_SHA256 =
   "0078da0ef88e469fad0547b996f43a9c675e6644a549afb06a2a5ef58d75a216";
@@ -84,10 +84,10 @@ export const SETTINGS_TEXT_COPY = {
   "card.images.description": "设置机器人处理图片时的各项参数。如果你不理解下述选项的含义，请保持默认值。",
   "card.decision-basics.title": "回复判定",
   "card.decision-basics.description": "设置机器人的判定别名。",
-  "card.decision-execution.title": "决策模型配置",
-  "card.decision-execution.description": "设置机器人调用决策模型时的参数配置。",
+  "card.decision-execution.title": "System One 模型配置",
+  "card.decision-execution.description": "设置机器人调用 System One 模型时的参数配置。",
   "C03.title": "模型服务",
-  "C03.description": "管理 Jev、向量模型与重排模型的连接参数。",
+  "C03.description": "管理 System One 模型、向量模型与重排模型的连接参数。",
   "card.jev-request.title": "System One 模型",
   "card.jev-request.description": "设置机器人可调用的 System One 模型。",
   "card.embedding.title": "向量模型",
@@ -132,7 +132,7 @@ export const SETTINGS_TEXT_COPY = {
   "card.memory-connection.title": "HindSight 连接",
   "card.memory-connection.description": "配置与 HindSight 的连接信息。\n必须连接到 HindSight 服务，机器人才会正常生成群聊回复。",
   "card.memory-recovery.title": "请求与恢复",
-  "card.memory-recovery.description": "配置请求",
+  "card.memory-recovery.description": "配置记忆服务的请求超时与故障恢复探测间隔。",
   "C05.title": "知识与帮助",
   "C05.description": "调整知识库与指令帮助的检索参数与查询替换规则。",
   "card.knowledge-search.title": "知识检索",
@@ -302,7 +302,7 @@ export const SETTINGS_FIELD_COPY = {
   },
   "komari_chat.proactive_enabled": {
     "label": "启用主动回复",
-    "description": "启用机器人的主动回复能力。启用此项必须配置 System One 决策模型。"
+    "description": "启用机器人的主动回复能力。启用此项必须配置 System One 模型。"
   },
   "komari_chat.proactive_cooldown": {
     "label": "冷却时间",
@@ -398,23 +398,23 @@ export const SETTINGS_FIELD_COPY = {
   },
   "komari_decision.max_concurrent_decisions": {
     "label": "全局并发判定上限",
-    "description": "设置机器人在所有群聊内，调用决策模型进行判定时，可以并发的请求数上限。"
+    "description": "设置机器人在所有群聊内，调用 System One 模型进行判定时，可以并发的请求数上限。"
   },
   "komari_decision.max_queued_messages_per_group": {
     "label": "同群等待判定任务上限",
-    "description": "设置机器人在单个群聊内，调用决策模型进行判定时，可以并发的请求数上限。"
+    "description": "设置机器人在单个群聊内，调用 System One 模型进行判定时，可以排队等待的判定任务数上限。"
   },
   "komari_decision.optional_reply_probability": {
     "label": "可选回复随机概率",
-    "description": "当决策模型返回某个消息可选参与时，机器人应该对该消息回复的概率。填写范围为 0-1。"
+    "description": "当 System One 模型返回某条消息为可选参与时，机器人对该消息回复的概率。填写范围为 0-1。"
   },
   "komari_decision.queue_timeout_seconds": {
     "label": "判定排队超时",
-    "description": "当某个决策模型请求超出并发上限时，该请求处于排队队列中的最大时长（秒）"
+    "description": "当某个 System One 模型请求超出并发上限时，该请求处于排队队列中的最大时长（秒）"
   },
   "komari_decision.reference_timeout_seconds": {
     "label": "引用链补取总时限",
-    "description": "当某个决策模型请求取得执行名额后，程序获取对应消息引用链的最大时长（秒）"
+    "description": "当某个 System One 模型请求取得执行名额后，程序获取对应消息引用链的最大时长（秒）"
   },
   "komari_decision.decision_log_retention_days": {
     "label": "判定诊断日志保留天数",
@@ -429,11 +429,11 @@ export const SETTINGS_FIELD_COPY = {
     "description": "配置 System One 模型端点的 API Key"
   },
   "komari_decision.jev_model": {
-    "label": "System One 判定模型",
+    "label": "System One 模型",
     "description": "配置 System One 模型名"
   },
   "komari_decision.jev_http_timeout_seconds": {
-    "label": "Jev 单次 HTTP 操作超时",
+    "label": "System One 单次 HTTP 操作超时",
     "description": "SDK 单次 HTTP 操作超时（秒）"
   },
   "komari_decision.jev_request_timeout_seconds": {
@@ -630,11 +630,11 @@ export const SETTINGS_FIELD_COPY = {
   },
   "komari_search.exa_search_type": {
     "label": "Exa 搜索类型",
-    "description": "EXA 搜索类型：neural / keyword / auto"
+    "description": "Exa 搜索类型：neural / keyword / auto"
   },
   "komari_search.exa_fetch_format": {
     "label": "Exa 抓取正文格式",
-    "description": "EXA 抓取正文格式：text / highlights / summary"
+    "description": "Exa 抓取正文格式：text / highlights / summary"
   },
   "komari_search.fetch_enabled": {
     "label": "启用网页抓取",
@@ -658,7 +658,7 @@ export const SETTINGS_FIELD_COPY = {
   },
   "komari_search.circuit_breaker_recovery_seconds": {
     "label": "熔断恢复等待时间",
-    "description": "服务停用后，等待多少时间重试服务是否回复。单位为秒。"
+    "description": "服务停用后，等待多少时间重试服务是否恢复。单位为秒。"
   },
   "komari_memory.hindsight_base_url": {
     "label": "HindSight 服务地址",
@@ -790,7 +790,7 @@ export const SETTINGS_FIELD_COPY = {
   },
   "group_history_summary.summary_enabled": {
     "label": "启用群聊总结",
-    "description": "开启后，机器人将会相应用户的群聊总结请求。\n注意：即使关闭了该开关，也不会暂停已经开始的总结会话。"
+    "description": "开启后，机器人将会响应用户的群聊总结请求。\n注意：即使关闭了该开关，也不会暂停已经开始的总结会话。"
   },
   "group_history_summary.redis_db": {
     "label": "Redis 数据库编号",
@@ -802,7 +802,7 @@ export const SETTINGS_FIELD_COPY = {
   },
   "group_history_summary.summary_planning_round_limit": {
     "label": "总结规划工具循环上限",
-    "description": "群聊总结 Agent 在规划截断可以进行的工具循环上限轮数。"
+    "description": "群聊总结 Agent 在规划阶段可以进行的工具循环上限轮数。"
   },
   "group_history_summary.summary_default_count": {
     "label": "默认总结条数",

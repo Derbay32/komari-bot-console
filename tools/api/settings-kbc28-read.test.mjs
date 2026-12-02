@@ -16,7 +16,7 @@ const COPY_DOC_URL = new URL(
   import.meta.url,
 );
 const EXPECTED_COPY_SHA256 =
-  "de56e0f0df3dad6676eeaad6a0b5f5ba75c444710df9bae7ed05fb377fdb4529";
+  "c29cce2b23f2603aed0e8cd04cde7366613cc63f1880820acbaf7397877c10e8";
 const EXPECTED_PROTOTYPE_SHA256 =
   "0078da0ef88e469fad0547b996f43a9c675e6644a549afb06a2a5ef58d75a216";
 
