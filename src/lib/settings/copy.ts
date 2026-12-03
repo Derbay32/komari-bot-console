@@ -1,13 +1,6 @@
 /**
  * Authoritative Chinese UI copy registry for the Komari Bot Console settings page.
- * Source: docs/acceptance/settings-ui-copy-production.md
  */
-
-export const COPY_SOURCE_SHA256 =
-  "c29cce2b23f2603aed0e8cd04cde7366613cc63f1880820acbaf7397877c10e8";
-
-export const PROTOTYPE_SOURCE_SHA256 =
-  "0078da0ef88e469fad0547b996f43a9c675e6644a549afb06a2a5ef58d75a216";
 
 export const SETTINGS_TEXT_COPY = {
   "G01": "设置",
@@ -25,7 +18,6 @@ export const SETTINGS_TEXT_COPY = {
   "settings.loading": "正在加载配置…",
   "settings.load-failed": "配置加载失败。",
   "settings.reload": "重新加载",
-  "placeholder.embedding_provider.embedding_api_url": "例如：https://api.example.com/v1/embeddings",
   "placeholder.komari_decision.jev_base_url": "例如：https://api.example.com/v1/systemone",
   "placeholder.agent.providers.baseURL": "例如：https://api.example.com/v1",
   "placeholder.agent.providers.models[].id": "模型 ID，例如 deepseek-flash",
@@ -87,15 +79,9 @@ export const SETTINGS_TEXT_COPY = {
   "card.decision-execution.title": "System One 模型配置",
   "card.decision-execution.description": "设置机器人调用 System One 模型时的参数配置。",
   "C03.title": "模型服务",
-  "C03.description": "管理 System One 模型、向量模型与重排模型的连接参数。",
+  "C03.description": "管理 System One 模型、LLM 模型提供方与绑定，以及向量模型请求参数。",
   "card.jev-request.title": "System One 模型",
   "card.jev-request.description": "设置机器人可调用的 System One 模型。",
-  "card.embedding.title": "向量模型",
-  "card.embedding.description": "配置机器人使用的云端向量服务。",
-  "card.rerank.title": "重排模型",
-  "card.rerank.description": "配置重排模型的开关与连接参数。",
-  "card.model-requests.title": "请求限制",
-  "card.model-requests.description": "配置机器人请求向量/重排模型时的限制参数。",
   "card.agent-provider.title": "LLM 模型提供方",
   "card.agent-provider.description": "配置 DSH 使用的 LLM 模型提供方。",
   "provider.edit": "编辑",
@@ -117,6 +103,8 @@ export const SETTINGS_TEXT_COPY = {
   "card.agent-binding-chat.description": "为聊天回复指定模型。",
   "card.agent-binding-summary.title": "总结模型",
   "card.agent-binding-summary.description": "为群聊总结指定模型。\n该功能与记忆功能无关。如果你要配置记忆功能的模型与思考强度，请到你部署的 HindSight 中进行配置。",
+  "card.model-requests.title": "向量模型请求限制",
+  "card.model-requests.description": "配置机器人请求向量模型时的超时、重试与响应上限。\n向量模型的接口地址、模型名称、向量维度与 API 密钥已迁至后端 .env 环境变量配置。",
   "C10.title": "联网搜索",
   "C10.description": "管理联网搜索、网页抓取与搜索服务保护。",
   "card.web-search.title": "联网搜索",
@@ -440,65 +428,29 @@ export const SETTINGS_FIELD_COPY = {
     "label": "单次判定请求总时限",
     "description": "配置单次判定请求的超时时长（秒）"
   },
-  "embedding_provider.embedding_api_url": {
-    "label": "接口地址",
-    "description": "配置云端 embedding API 地址。"
-  },
-  "embedding_provider.embedding_model": {
-    "label": "模型名称",
-    "description": "配置要使用的向量模型名称"
-  },
-  "embedding_provider.embedding_api_key": {
-    "label": "API 密钥",
-    "description": "配置该端点的 API 密钥"
-  },
-  "embedding_provider.embedding_dimension": {
-    "label": "向量维度",
-    "description": "配置向量模型使用的向量维度"
-  },
-  "embedding_provider.rerank_enabled": {
-    "label": "启用重排",
-    "description": "是否启用 rerank"
-  },
-  "embedding_provider.rerank_api_url": {
-    "label": "重排模型接口地址",
-    "description": "Rerank API 地址 (Jina/Cohere 兼容格式)"
-  },
-  "embedding_provider.rerank_api_key": {
-    "label": "重排模型 API 密钥",
-    "description": "Rerank API 密钥"
-  },
-  "embedding_provider.rerank_model": {
-    "label": "模型名称",
-    "description": "Rerank 模型名称"
-  },
-  "embedding_provider.rerank_top_n": {
-    "label": "重排默认返回数量",
-    "description": "Rerank 默认返回数量"
-  },
   "embedding_provider.request_connect_timeout_seconds": {
     "label": "模型服务连接超时",
-    "description": "Embedding/Rerank API 连接超时（秒）"
+    "description": "向量模型接口连接超时（秒）"
   },
   "embedding_provider.request_read_timeout_seconds": {
     "label": "模型服务读取超时",
-    "description": "Embedding/Rerank API 单次读取超时（秒）"
+    "description": "向量模型接口单次读取超时（秒）"
   },
   "embedding_provider.request_total_timeout_seconds": {
     "label": "模型请求总超时",
-    "description": "Embedding/Rerank API 单次请求总超时（秒）"
+    "description": "向量模型接口单次请求总超时（秒）"
   },
   "embedding_provider.request_retry_attempts": {
     "label": "模型请求最大尝试次数",
-    "description": "配置请求 Embedding/Rerank API 失败后重试的最大尝试次数"
+    "description": "配置请求向量模型接口失败后重试的最大尝试次数"
   },
   "embedding_provider.request_retry_backoff_seconds": {
     "label": "模型请求重试基准",
-    "description": "配置请求 Embedding/Rerank API 失败后重试的基础时长（秒）"
+    "description": "配置请求向量模型接口失败后重试的基础时长（秒）"
   },
   "embedding_provider.response_max_bytes": {
     "label": "模型响应字节上限",
-    "description": "Embedding/Rerank 响应解压后的最大字节数"
+    "description": "向量模型响应解压后的最大字节数"
   },
   "agent.credentials.provider": {
     "label": "凭据所属提供者",

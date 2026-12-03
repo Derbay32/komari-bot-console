@@ -326,15 +326,6 @@ function makeEmbeddingProviderDetail(overrides = {}) {
     display_name: "Embedding Provider",
     config_source: "sqlite",
     fields: [
-      "embedding_api_url",
-      "embedding_model",
-      "embedding_api_key",
-      "embedding_dimension",
-      "rerank_enabled",
-      "rerank_api_url",
-      "rerank_api_key",
-      "rerank_model",
-      "rerank_top_n",
       "request_connect_timeout_seconds",
       "request_read_timeout_seconds",
       "request_total_timeout_seconds",
@@ -344,36 +335,18 @@ function makeEmbeddingProviderDetail(overrides = {}) {
     ],
     field_descriptions: {},
     field_metadata: {
-      embedding_api_url: { secret: false, apply_mode: "rebuild", section_id: null },
-      embedding_model: { secret: false, apply_mode: "rebuild", section_id: null },
-      embedding_api_key: { secret: true, apply_mode: "rebuild", section_id: null },
-      embedding_dimension: { secret: false, apply_mode: "rebuild", section_id: null },
-      rerank_enabled: { secret: false, apply_mode: "rebuild", section_id: null },
-      rerank_api_url: { secret: false, apply_mode: "rebuild", section_id: null },
-      rerank_api_key: { secret: true, apply_mode: "rebuild", section_id: null },
-      rerank_model: { secret: false, apply_mode: "rebuild", section_id: null },
-      rerank_top_n: { secret: false, apply_mode: "rebuild", section_id: null },
-      request_connect_timeout_seconds: { secret: false, apply_mode: "rebuild", section_id: null },
-      request_read_timeout_seconds: { secret: false, apply_mode: "rebuild", section_id: null },
-      request_total_timeout_seconds: { secret: false, apply_mode: "rebuild", section_id: null },
-      request_retry_attempts: { secret: false, apply_mode: "rebuild", section_id: null },
-      request_retry_backoff_seconds: { secret: false, apply_mode: "rebuild", section_id: null },
-      response_max_bytes: { secret: false, apply_mode: "rebuild", section_id: null },
+      request_connect_timeout_seconds: { secret: false, apply_mode: "restart", section_id: null },
+      request_read_timeout_seconds: { secret: false, apply_mode: "restart", section_id: null },
+      request_total_timeout_seconds: { secret: false, apply_mode: "restart", section_id: null },
+      request_retry_attempts: { secret: false, apply_mode: "restart", section_id: null },
+      request_retry_backoff_seconds: { secret: false, apply_mode: "restart", section_id: null },
+      response_max_bytes: { secret: false, apply_mode: "restart", section_id: null },
     },
     sections: [],
     revision: 8,
     updated_at: "2026-11-29T10:00:00Z",
     ...overrides,
     values: {
-      embedding_api_url: "https://api.example.com/v1/embeddings",
-      embedding_model: "text-embedding-3-small",
-      embedding_api_key: "",
-      embedding_dimension: 1536,
-      rerank_enabled: false,
-      rerank_api_url: "",
-      rerank_api_key: "******",
-      rerank_model: "",
-      rerank_top_n: 5,
       request_connect_timeout_seconds: 5,
       request_read_timeout_seconds: 30,
       request_total_timeout_seconds: 60,
@@ -383,22 +356,58 @@ function makeEmbeddingProviderDetail(overrides = {}) {
       ...(overrides.values ?? {}),
     },
     field_states: {
-      embedding_api_key: {
-        secret: true,
-        apply_mode: "rebuild",
-        configured_value: "",
-        effective_value: "",
+      request_connect_timeout_seconds: {
+        secret: false,
+        apply_mode: "restart",
+        configured_value: 5,
+        effective_value: 5,
         source: "sqlite",
-        effective_source: "service_snapshot",
+        effective_source: "process_startup_snapshot",
         restart_required: false,
       },
-      rerank_api_key: {
-        secret: true,
-        apply_mode: "rebuild",
-        configured_value: "******",
-        effective_value: "******",
+      request_read_timeout_seconds: {
+        secret: false,
+        apply_mode: "restart",
+        configured_value: 30,
+        effective_value: 30,
         source: "sqlite",
-        effective_source: "service_snapshot",
+        effective_source: "process_startup_snapshot",
+        restart_required: false,
+      },
+      request_total_timeout_seconds: {
+        secret: false,
+        apply_mode: "restart",
+        configured_value: 60,
+        effective_value: 60,
+        source: "sqlite",
+        effective_source: "process_startup_snapshot",
+        restart_required: false,
+      },
+      request_retry_attempts: {
+        secret: false,
+        apply_mode: "restart",
+        configured_value: 2,
+        effective_value: 2,
+        source: "sqlite",
+        effective_source: "process_startup_snapshot",
+        restart_required: false,
+      },
+      request_retry_backoff_seconds: {
+        secret: false,
+        apply_mode: "restart",
+        configured_value: 1,
+        effective_value: 1,
+        source: "sqlite",
+        effective_source: "process_startup_snapshot",
+        restart_required: false,
+      },
+      response_max_bytes: {
+        secret: false,
+        apply_mode: "restart",
+        configured_value: 1048576,
+        effective_value: 1048576,
+        source: "sqlite",
+        effective_source: "process_startup_snapshot",
         restart_required: false,
       },
       ...(overrides.field_states ?? {}),
@@ -561,10 +570,10 @@ describe("KBC-30 SecretFieldControl & secret helpers", () => {
     assert.equal(
       secretMod.isSecretFieldConfigured(
         {
-          values: { embedding_api_key: "******" },
+          values: { hindsight_api_key: "******" },
           field_states: {},
         },
-        "embedding_api_key",
+        "hindsight_api_key",
       ),
       true,
     );
@@ -615,8 +624,21 @@ describe("KBC-30 SecretFieldControl & secret helpers", () => {
 
     const unconfiguredHtml = renderToStaticMarkup(
       React.createElement(secretMod.SecretFieldControl, {
-        field: getFieldSpec("embedding_provider.embedding_api_key"),
-        detail: makeEmbeddingProviderDetail(),
+        field: getFieldSpec("komari_memory.hindsight_api_key"),
+        detail: makeKomariMemoryDetail({
+          values: { hindsight_api_key: "" },
+          field_states: {
+            hindsight_api_key: {
+              secret: true,
+              apply_mode: "restart",
+              configured_value: "",
+              effective_value: "",
+              source: "sqlite",
+              effective_source: "process_startup_snapshot",
+              restart_required: false,
+            },
+          },
+        }),
         value: "",
         onChange: () => {},
       }),
@@ -656,11 +678,9 @@ describe("KBC-30 SecretFieldControl & secret helpers", () => {
 });
 
 describe("KBC-30 section registration & constraints", () => {
-  it("registers all 6 cards and merges komari_decision constraints without overwriting KBC-37 fields", () => {
+  it("registers all 4 cards and merges komari_decision constraints without overwriting KBC-37 fields", () => {
     assert.deepEqual(sectionMod.MODEL_AND_MEMORY_CARD_IDS, [
       "jev-request",
-      "embedding",
-      "rerank",
       "model-requests",
       "memory-connection",
       "memory-recovery",
@@ -685,6 +705,9 @@ describe("KBC-30 section registration & constraints", () => {
     // Idempotent second call must not duplicate invariants or lose fields
     sectionMod.registerModelAndMemorySection();
 
+    assert.equal(registryMod.getRegisteredSettingsCard("embedding"), null);
+    assert.equal(registryMod.getRegisteredSettingsCard("rerank"), null);
+
     for (const cardId of sectionMod.MODEL_AND_MEMORY_CARD_IDS) {
       const renderer = registryMod.getRegisteredSettingsCard(cardId);
       assert.equal(typeof renderer, "function", `Card ${cardId} should be registered`);
@@ -700,6 +723,13 @@ describe("KBC-30 section registration & constraints", () => {
         }),
       );
       assert.ok(html.includes(`data-card-id="${cardId}"`));
+      if (cardId === "model-requests") {
+        assert.ok(html.includes("向量模型请求限制"));
+        assert.ok(html.includes(".env"));
+        assert.ok(html.includes("重启后生效"));
+        assert.equal(html.includes("Embedding/Rerank"), false);
+        assert.equal(html.includes("重排"), false);
+      }
     }
 
     const decisionConstraints = constraintsMod.getResourceConstraints("komari_decision");
@@ -708,6 +738,19 @@ describe("KBC-30 section registration & constraints", () => {
     assert.ok(decisionConstraints?.fields.jev_base_url);
     assert.ok(decisionConstraints?.fields.jev_api_key);
     assert.equal(decisionConstraints?.crossFieldInvariants?.length, 1);
+
+    const embeddingProviderConstraints = constraintsMod.getResourceConstraints("embedding_provider");
+    assert.deepEqual(
+      Object.keys(embeddingProviderConstraints?.fields ?? {}).sort(),
+      [
+        "request_connect_timeout_seconds",
+        "request_read_timeout_seconds",
+        "request_retry_attempts",
+        "request_retry_backoff_seconds",
+        "request_total_timeout_seconds",
+        "response_max_bytes",
+      ],
+    );
   });
 
   it("validates jev-request constraints strictly", () => {
@@ -789,53 +832,8 @@ describe("KBC-30 section registration & constraints", () => {
     }
   });
 
-  it("validates embedding, rerank, model-requests, memory-connection, and memory-recovery constraints", () => {
+  it("validates model-requests, memory-connection, and memory-recovery constraints", () => {
     sectionMod.registerModelAndMemorySection();
-
-    // embedding
-    const embeddingFields = catalogMod.getFieldsForCard("embedding");
-    assert.equal(
-      constraintsMod.validateCardFields(embeddingFields, {
-        "embedding_provider.embedding_api_url": "https://api.example.com/v1/embeddings",
-        "embedding_provider.embedding_model": "text-embedding-3-small",
-        "embedding_provider.embedding_api_key": "",
-        "embedding_provider.embedding_dimension": 1,
-      }).valid,
-      true,
-    );
-    assert.equal(
-      constraintsMod.validateCardFields(embeddingFields, {
-        "embedding_provider.embedding_api_url": "",
-        "embedding_provider.embedding_model": "",
-        "embedding_provider.embedding_api_key": "******",
-        "embedding_provider.embedding_dimension": 65536,
-      }).valid,
-      true,
-    );
-    const dimField = getFieldSpec("embedding_provider.embedding_dimension");
-    assert.ok(constraintsMod.validateFieldValue(dimField, 0));
-    assert.ok(constraintsMod.validateFieldValue(dimField, 65537));
-    assert.ok(constraintsMod.validateFieldValue(dimField, 1536.5));
-
-    // rerank
-    const rerankFields = catalogMod.getFieldsForCard("rerank");
-    assert.equal(
-      constraintsMod.validateCardFields(rerankFields, {
-        "embedding_provider.rerank_enabled": true,
-        "embedding_provider.rerank_api_url": "https://api.example.com/v1/rerank",
-        "embedding_provider.rerank_api_key": "sk-rerank",
-        "embedding_provider.rerank_model": "rerank-v3",
-        "embedding_provider.rerank_top_n": 50,
-      }).valid,
-      true,
-    );
-    assert.ok(
-      constraintsMod.validateFieldValue(getFieldSpec("embedding_provider.rerank_enabled"), "true"),
-    );
-    const topNField = getFieldSpec("embedding_provider.rerank_top_n");
-    assert.ok(constraintsMod.validateFieldValue(topNField, 0));
-    assert.ok(constraintsMod.validateFieldValue(topNField, 51));
-    assert.ok(constraintsMod.validateFieldValue(topNField, 2.5));
 
     // model-requests
     const modelReqFields = catalogMod.getFieldsForCard("model-requests");
@@ -1127,5 +1125,13 @@ describe("KBC-30 executeGenericCardSave v2 integration", () => {
     assert.ok(restartPendingHtml.includes(copyMod.SETTINGS_TEXT_COPY["config.pending-apply"]));
     assert.ok(restartPendingHtml.includes("25"));
     assert.ok(restartPendingHtml.includes("10"));
+
+    const embeddingRestartHtml = renderToStaticMarkup(
+      React.createElement(badgesMod.FieldStatusBadges, {
+        field: getFieldSpec("embedding_provider.request_connect_timeout_seconds"),
+        detail: makeEmbeddingProviderDetail(),
+      }),
+    );
+    assert.ok(embeddingRestartHtml.includes(copyMod.SETTINGS_TEXT_COPY["config.apply-restart"]));
   });
 });

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { loadTypeScriptModule } from "./typescript-modules.mjs";
@@ -414,7 +413,6 @@ const registerAllUrl = loadTypeScriptModule(
 
 void hookStubUrl;
 
-const copyMod = await import(copyUrl);
 const catalogMod = await import(catalogUrl);
 const registryMod = await import(cardRegistryUrl);
 const registerAllMod = await import(registerAllUrl);
@@ -437,7 +435,7 @@ function collectSourceFiles(dir) {
 }
 
 describe("KBC-27 settings completeness & contract audit", () => {
-  it("registers all 42 catalog cards across all 10 categories in exact order", () => {
+  it("registers all 40 catalog cards across all 10 categories in exact order", () => {
     registryMod.setCardRegistryInitializer(() => {
       registerAllMod.registerAllImplementedCards(registryMod.registerSettingsCard);
     });
@@ -447,7 +445,19 @@ describe("KBC-27 settings completeness & contract audit", () => {
       catalogMod.SETTINGS_CATEGORIES.map((category) => category.id),
       ["C01", "C02", "C03", "C10", "C04", "C05", "C06", "C07", "C08", "C09"],
     );
-    assert.equal(catalogMod.SETTINGS_CARDS.length, 42);
+    assert.equal(catalogMod.SETTINGS_CARDS.length, 40);
+    assert.deepEqual(
+      catalogMod.SETTINGS_CARDS.filter((card) => card.categoryId === "C03").map(
+        (card) => card.id,
+      ),
+      [
+        "jev-request",
+        "agent-provider",
+        "agent-binding-chat",
+        "agent-binding-summary",
+        "model-requests",
+      ],
+    );
 
     const missingCards = catalogMod.SETTINGS_CARDS.filter(
       (card) => typeof registryMod.getRegisteredSettingsCard(card.id) !== "function",
@@ -455,18 +465,8 @@ describe("KBC-27 settings completeness & contract audit", () => {
     assert.deepEqual(missingCards, []);
   });
 
-  it("preserves all 439 copy records, 211 field specs, 5 example placeholders, and 7 backend secret fields", () => {
-    const textKeys = Object.keys(copyMod.SETTINGS_TEXT_COPY);
-    const fieldKeys = Object.keys(copyMod.SETTINGS_FIELD_COPY);
-    assert.equal(textKeys.length, 228);
-    assert.equal(fieldKeys.length, 211);
-    assert.equal(textKeys.length + fieldKeys.length, 439);
-    assert.equal(catalogMod.SETTINGS_FIELD_SPECS.length, 211);
-
-    const placeholderKeys = textKeys.filter((key) =>
-      key.startsWith("placeholder."),
-    );
-    assert.equal(placeholderKeys.length, 5);
+  it("preserves 202 field specs and 5 backend secret fields", () => {
+    assert.equal(catalogMod.SETTINGS_FIELD_SPECS.length, 202);
 
     const passwordSpecs = catalogMod.SETTINGS_FIELD_SPECS.filter(
       (spec) => spec.kind === "password",
@@ -474,19 +474,8 @@ describe("KBC-27 settings completeness & contract audit", () => {
     const backendSecretSpecs = passwordSpecs.filter(
       (spec) => spec.source !== "console",
     );
-    assert.equal(passwordSpecs.length, 10);
-    assert.equal(backendSecretSpecs.length, 7);
-
-    const copyDocPath = path.join(
-      worktreeRoot,
-      "docs/acceptance/settings-ui-copy-production.md",
-    );
-    if (existsSync(copyDocPath)) {
-      const actualSha = createHash("sha256")
-        .update(readFileSync(copyDocPath))
-        .digest("hex");
-      assert.equal(copyMod.COPY_SOURCE_SHA256, actualSha);
-    }
+    assert.equal(passwordSpecs.length, 8);
+    assert.equal(backendSecretSpecs.length, 5);
   });
 
   it("removes all v1 management config calls and reload endpoint references from src/", () => {

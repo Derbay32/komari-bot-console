@@ -17,8 +17,6 @@ import {
 
 export const MODEL_AND_MEMORY_CARD_IDS = [
   "jev-request",
-  "embedding",
-  "rerank",
   "model-requests",
   "memory-connection",
   "memory-recovery",
@@ -182,21 +180,6 @@ function registerModelAndMemoryConstraints(): void {
 
   mergeResourceConstraints("embedding_provider", {
     fields: {
-      embedding_api_url: { kind: "string" },
-      embedding_model: { kind: "string" },
-      embedding_api_key: {
-        kind: "custom",
-        validate: validateOptionalSecretString,
-      },
-      embedding_dimension: { kind: "integer", min: 1, max: 65536 },
-      rerank_enabled: { kind: "boolean" },
-      rerank_api_url: { kind: "string" },
-      rerank_api_key: {
-        kind: "custom",
-        validate: validateOptionalSecretString,
-      },
-      rerank_model: { kind: "string" },
-      rerank_top_n: { kind: "integer", min: 1, max: 50 },
       request_connect_timeout_seconds: { kind: "number", min: 0.1, max: 60 },
       request_read_timeout_seconds: { kind: "number", min: 0.1, max: 300 },
       request_total_timeout_seconds: { kind: "number", min: 0.1, max: 600 },

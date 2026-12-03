@@ -169,24 +169,6 @@ export const SETTINGS_CARDS: readonly SettingsCardMeta[] = [
     "descriptionKey": "card.jev-request.description"
   },
   {
-    "id": "embedding",
-    "categoryId": "C03",
-    "titleKey": "card.embedding.title",
-    "descriptionKey": "card.embedding.description"
-  },
-  {
-    "id": "rerank",
-    "categoryId": "C03",
-    "titleKey": "card.rerank.title",
-    "descriptionKey": "card.rerank.description"
-  },
-  {
-    "id": "model-requests",
-    "categoryId": "C03",
-    "titleKey": "card.model-requests.title",
-    "descriptionKey": "card.model-requests.description"
-  },
-  {
     "id": "agent-provider",
     "categoryId": "C03",
     "titleKey": "card.agent-provider.title",
@@ -203,6 +185,12 @@ export const SETTINGS_CARDS: readonly SettingsCardMeta[] = [
     "categoryId": "C03",
     "titleKey": "card.agent-binding-summary.title",
     "descriptionKey": "card.agent-binding-summary.description"
+  },
+  {
+    "id": "model-requests",
+    "categoryId": "C03",
+    "titleKey": "card.model-requests.title",
+    "descriptionKey": "card.model-requests.description"
   },
   {
     "id": "web-search",
@@ -928,186 +916,6 @@ export const SETTINGS_FIELD_SPECS: readonly SettingsFieldSpec[] = [
     "placeholderKey": null
   },
   {
-    "key": "embedding_provider.embedding_api_url",
-    "cardId": "embedding",
-    "categoryId": "C03",
-    "kind": "text",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "embedding_api_url",
-    "nestedPath": null,
-    "placeholderKey": "placeholder.embedding_provider.embedding_api_url"
-  },
-  {
-    "key": "embedding_provider.embedding_model",
-    "cardId": "embedding",
-    "categoryId": "C03",
-    "kind": "text",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "embedding_model",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.embedding_api_key",
-    "cardId": "embedding",
-    "categoryId": "C03",
-    "kind": "password",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "embedding_api_key",
-    "nestedPath": null,
-    "placeholderKey": "secret.placeholder"
-  },
-  {
-    "key": "embedding_provider.embedding_dimension",
-    "cardId": "embedding",
-    "categoryId": "C03",
-    "kind": "number",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "embedding_dimension",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.rerank_enabled",
-    "cardId": "rerank",
-    "categoryId": "C03",
-    "kind": "toggle",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "rerank_enabled",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.rerank_api_url",
-    "cardId": "rerank",
-    "categoryId": "C03",
-    "kind": "text",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "rerank_api_url",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.rerank_api_key",
-    "cardId": "rerank",
-    "categoryId": "C03",
-    "kind": "password",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "rerank_api_key",
-    "nestedPath": null,
-    "placeholderKey": "secret.placeholder"
-  },
-  {
-    "key": "embedding_provider.rerank_model",
-    "cardId": "rerank",
-    "categoryId": "C03",
-    "kind": "text",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "rerank_model",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.rerank_top_n",
-    "cardId": "rerank",
-    "categoryId": "C03",
-    "kind": "number",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "rerank_top_n",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.request_connect_timeout_seconds",
-    "cardId": "model-requests",
-    "categoryId": "C03",
-    "kind": "number",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "request_connect_timeout_seconds",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.request_read_timeout_seconds",
-    "cardId": "model-requests",
-    "categoryId": "C03",
-    "kind": "number",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "request_read_timeout_seconds",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.request_total_timeout_seconds",
-    "cardId": "model-requests",
-    "categoryId": "C03",
-    "kind": "number",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "request_total_timeout_seconds",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.request_retry_attempts",
-    "cardId": "model-requests",
-    "categoryId": "C03",
-    "kind": "number",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "request_retry_attempts",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.request_retry_backoff_seconds",
-    "cardId": "model-requests",
-    "categoryId": "C03",
-    "kind": "number",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "request_retry_backoff_seconds",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
-    "key": "embedding_provider.response_max_bytes",
-    "cardId": "model-requests",
-    "categoryId": "C03",
-    "kind": "number",
-    "source": "generic",
-    "wide": false,
-    "resourceId": "embedding_provider",
-    "fieldName": "response_max_bytes",
-    "nestedPath": null,
-    "placeholderKey": null
-  },
-  {
     "key": "agent.credentials.provider",
     "cardId": "agent-provider",
     "categoryId": "C03",
@@ -1392,6 +1200,78 @@ export const SETTINGS_FIELD_SPECS: readonly SettingsFieldSpec[] = [
     "wide": false,
     "resourceId": null,
     "fieldName": null,
+    "nestedPath": null,
+    "placeholderKey": null
+  },
+  {
+    "key": "embedding_provider.request_connect_timeout_seconds",
+    "cardId": "model-requests",
+    "categoryId": "C03",
+    "kind": "number",
+    "source": "generic",
+    "wide": false,
+    "resourceId": "embedding_provider",
+    "fieldName": "request_connect_timeout_seconds",
+    "nestedPath": null,
+    "placeholderKey": null
+  },
+  {
+    "key": "embedding_provider.request_read_timeout_seconds",
+    "cardId": "model-requests",
+    "categoryId": "C03",
+    "kind": "number",
+    "source": "generic",
+    "wide": false,
+    "resourceId": "embedding_provider",
+    "fieldName": "request_read_timeout_seconds",
+    "nestedPath": null,
+    "placeholderKey": null
+  },
+  {
+    "key": "embedding_provider.request_total_timeout_seconds",
+    "cardId": "model-requests",
+    "categoryId": "C03",
+    "kind": "number",
+    "source": "generic",
+    "wide": false,
+    "resourceId": "embedding_provider",
+    "fieldName": "request_total_timeout_seconds",
+    "nestedPath": null,
+    "placeholderKey": null
+  },
+  {
+    "key": "embedding_provider.request_retry_attempts",
+    "cardId": "model-requests",
+    "categoryId": "C03",
+    "kind": "number",
+    "source": "generic",
+    "wide": false,
+    "resourceId": "embedding_provider",
+    "fieldName": "request_retry_attempts",
+    "nestedPath": null,
+    "placeholderKey": null
+  },
+  {
+    "key": "embedding_provider.request_retry_backoff_seconds",
+    "cardId": "model-requests",
+    "categoryId": "C03",
+    "kind": "number",
+    "source": "generic",
+    "wide": false,
+    "resourceId": "embedding_provider",
+    "fieldName": "request_retry_backoff_seconds",
+    "nestedPath": null,
+    "placeholderKey": null
+  },
+  {
+    "key": "embedding_provider.response_max_bytes",
+    "cardId": "model-requests",
+    "categoryId": "C03",
+    "kind": "number",
+    "source": "generic",
+    "wide": false,
+    "resourceId": "embedding_provider",
+    "fieldName": "response_max_bytes",
     "nestedPath": null,
     "placeholderKey": null
   },
