@@ -161,10 +161,10 @@ test("the CLI and CI use the same zero-warning acceptance commands", async () =>
   assert.equal(scripts.typecheck, "next typegen && tsc --noEmit");
   assert.equal(scripts["test:lint"], "node --test tools/eslint/*.test.mjs");
   assert.equal(scripts["test:api"], "node --test tools/api/*.test.mjs");
-  assert.equal(scripts.check, "npm run typecheck && npm run lint && npm run test:lint && npm run test:api");
+  assert.equal(scripts.check, "pnpm run typecheck && pnpm run lint && pnpm run test:lint && pnpm run test:api");
   const workflow = await readFile(path.join(root, ".github/workflows/quality.yml"), "utf8");
   assert.match(workflow, /\n  pull_request:/);
-  assert.match(workflow, /run: npm run check/);
+  assert.match(workflow, /run: pnpm run check/);
   assert.doesNotMatch(workflow, /continue-on-error|pull_request_target/);
 });
 
