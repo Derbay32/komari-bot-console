@@ -4,8 +4,8 @@
 
 Komari Bot Console is a Chinese-language administration UI for the Komari bot.
 It uses Next.js 16 App Router, React 19, TypeScript, Ant Design 6, and TanStack
-Query. Use npm; dependency versions and scripts are defined in `package.json`
-and `package-lock.json`.
+Query. Use pnpm; dependency versions and scripts are defined in `package.json`
+and `pnpm-lock.yaml`.
 
 ## Task-specific entry points
 
@@ -56,7 +56,7 @@ Read the files relevant to the change, not every entry below before each edit.
   the result/rejection; a dialog's confirmation result is not its action's
   error channel.
 - Do not hand-edit `src/types/komari-api.d.ts`. When the upstream contract
-  changes, use `npm run gen:api` and inspect the generated diff. This command
+  changes, use `pnpm run gen:api` and inspect the generated diff. This command
   contacts the configured backend and overwrites generated files; it is not
   a routine validation command.
 - Use existing Ant Design components and theme tokens, and keep user-facing
@@ -71,9 +71,9 @@ For an implementation task, continue through relevant verification and fixes
 for problems introduced by the change, rather than stopping at the first draft.
 Choose checks according to the affected behavior:
 
-- `npm run check` runs the PR quality checks: type generation and TypeScript,
+- `pnpm run check` runs the PR quality checks: type generation and TypeScript,
   zero-warning lint, and lint-rule regression tests. For focused work, use
-  `npm run typecheck`, `npm run lint`, or `npm run test:lint` separately.
+  `pnpm run typecheck`, `pnpm run lint`, or `pnpm run test:lint` separately.
 - ESLint enforces legacy API restrictions, deprecated symbols, and Promise
   handling. `void` does not handle a rejection; inline ESLint configuration
   and TypeScript suppression directives are prohibited. Any necessary lint
@@ -81,7 +81,7 @@ Choose checks according to the affected behavior:
 - When changing a lint rule or its configuration, update its valid/invalid
   cases in `tools/eslint/`. Keep generated files, personal configuration, and
   nested worktrees outside the scan; do not exempt handwritten application code.
-- `npm run build` when routing, server/client boundaries, configuration, or
+- `pnpm run build` when routing, server/client boundaries, configuration, or
   packaging could affect the production build.
 - For UI behavior changes, inspect the affected interaction when a suitable
   local environment is available. The proxy uses the configured backend;

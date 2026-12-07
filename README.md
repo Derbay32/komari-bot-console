@@ -19,7 +19,7 @@ Komari 机器人的管理后台，用于管理知识库。
 ### 环境要求
 
 - Node.js 22.13+
-- npm
+- pnpm 12+
 
 ### 环境变量
 
@@ -46,8 +46,8 @@ CONSOLE_DATABASE_PATH=/absolute/path/to/komari-console.sqlite
 ### 启动开发服务器
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 访问 [http://localhost:3000](http://localhost:3000)。
@@ -55,21 +55,21 @@ npm run dev
 ### 类型检查
 
 ```bash
-npm run typecheck
+pnpm run typecheck
 ```
 
 ### 构建生产版本
 
-1. 运行 `npm run build`。预期结果：退出码为 0。
+1. 运行 `pnpm run build`。预期结果：退出码为 0。
 2. 检查 Next.js 生产产物。检查：`.next` 目录存在。
 3. 检查维护通知 Worker 产物。检查：`dist/maintenance-worker/worker/maintenance-worker.js` 存在。
 4. 检查密码重置工具产物。检查：`dist/admin-tools/cli/reset-password.js` 存在。
-5. 运行 `npm run start`。预期结果：控制台 Web 服务启动。
-6. 在另一个终端运行 `npm run start:worker`。预期结果：维护通知 Worker 开始轮询本地任务。
+5. 运行 `pnpm run start`。预期结果：控制台 Web 服务启动。
+6. 在另一个终端运行 `pnpm run start:worker`。预期结果：维护通知 Worker 开始轮询本地任务。
 
-`npm run build` 在 Next.js 构建后依次运行 `npm run build:worker` 和 `npm run build:admin`。
-`npm run build:worker` 的输出路径和行为保持不变。
-`npm run build:admin` 只编译密码重置命令及其依赖到 `dist/admin-tools`。
+`pnpm run build` 在 Next.js 构建后依次运行 `pnpm run build:worker` 和 `pnpm run build:admin`。
+`pnpm run build:worker` 的输出路径和行为保持不变。
+`pnpm run build:admin` 只编译密码重置命令及其依赖到 `dist/admin-tools`。
 存在 `.next/standalone` 时，两个构建命令分别把产物复制到 `.next/standalone/maintenance-worker` 和 `.next/standalone/dist/admin-tools`。
 Docker 镜像复制整个 standalone 目录，因此镜像已包含密码重置命令。
 
@@ -95,20 +95,20 @@ Docker 镜像复制整个 standalone 目录，因此镜像已包含密码重置�
 
 密码遗失时，使用服务端命令恢复登录。
 
-前提：源码目录已运行 `npm run build`，或运行环境是包含该命令的 standalone/Docker 产物。
+前提：源码目录已运行 `pnpm run build`，或运行环境是包含该命令的 standalone/Docker 产物。
 
 警告：终端输出中的新密码等同于管理员凭据。包含该密码的日志必须限制为凭据级访问权限。禁止公开或提交包含该密码的日志。
 
 警告：重置会撤销全部登录会话。其他设备上的已登录浏览器会立即失去会话。
 
-1. 在 Web 服务所在的主机或容器中运行 `npm run reset:password`。预期结果：退出码为 0。
+1. 在 Web 服务所在的主机或容器中运行 `pnpm run reset:password`。预期结果：退出码为 0。
 2. 检查新密码行。检查：输出中恰好 1 行以 `新密码：` 开头。
 3. 检查用户名行。检查：输出包含以 `用户名：` 开头的行。
 4. 检查保存提示。检查：输出包含「请立即保存新密码」。
 5. 记录输出中的用户名。检查：该用户名与预期管理员账户一致。
 6. 记录 `新密码：` 后的字符串。检查：该字符串只出现一次。
 7. 立即把新密码保存到密码管理器。检查：密码管理器可以读取该密码。
-8. 如果未保存新密码，重新运行 `npm run reset:password`。预期结果：获得另一个新密码，上一条命令输出的新密码失效。
+8. 如果未保存新密码，重新运行 `pnpm run reset:password`。预期结果：获得另一个新密码，上一条命令输出的新密码失效。
 9. 打开登录页。检查：页面显示登录表单。
 10. 输入记录的用户名。检查：输入框内容与记录一致。
 11. 输入记录的新密码。检查：输入框内容与记录一致。
@@ -122,7 +122,7 @@ Docker 镜像复制整个 standalone 目录，因此镜像已包含密码重置�
 命令不使用默认数据库，也不创建备用数据库。配置缺失或路径无效时，命令返回非零退出码，且不修改任何凭据。
 
 命令不接受任何参数。禁止通过参数传入自选密码。
-`npm run` 会在程序启动前回显命令和参数。
+`pnpm run` 会在程序启动前回显命令和参数。
 命令不要求旧密码或浏览器登录。
 已有密码时，命令保留现有用户名。没有账户记录、密码为 `NULL` 或密码为空时，命令把用户名设置为 `admin`。
 
@@ -190,7 +190,7 @@ Worker 读取 3 个环境变量：
 | `KOMARI_API_ORIGIN` | 上游 API 来源地址 |
 | `KOMARI_API_BEARER_TOKEN` | 上游 Bearer Token，只保存在服务端 |
 
-`npm run start:worker` 使用 Next.js 的 `@next/env` 加载 `.env`。加载规则与 Web 服务一致。进程环境变量优先于 `.env`。
+`pnpm run start:worker` 使用 Next.js 的 `@next/env` 加载 `.env`。加载规则与 Web 服务一致。进程环境变量优先于 `.env`。
 
 Worker 每 1000 毫秒轮询一次 `runOnce`。未启动 Worker 时，已保存任务保持待发送状态。
 
@@ -213,7 +213,7 @@ Worker 每 1000 毫秒轮询一次 `runOnce`。未启动 Worker 时，已保存�
 删除后无法通过控制台界面恢复。
 控制台保留期不延长上游请求标识的幂等窗口。
 
-`npm run build` 在 Next.js 构建后编译 Worker。存在 `.next/standalone` 时，构建脚本将 Worker 产物复制到 `.next/standalone/maintenance-worker`。
+`pnpm run build` 在 Next.js 构建后编译 Worker。存在 `.next/standalone` 时，构建脚本将 Worker 产物复制到 `.next/standalone/maintenance-worker`。
 
 生产环境必须为 Web 服务与 Worker 提供同一个可持久化 SQLite 文件。仓库不包含该持久卷的部署配置。
 
@@ -228,7 +228,7 @@ Worker 每 1000 毫秒轮询一次 `runOnce`。未启动 Worker 时，已保存�
 API 类型定义通过 OpenAPI 规范生成：
 
 ```bash
-npm run gen:api
+pnpm run gen:api
 ```
 
 ## Docker 部署
