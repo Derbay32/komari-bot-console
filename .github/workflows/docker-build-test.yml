@@ -1,0 +1,57 @@
+name: Docker build test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-build-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-build:
+    name: Build and smoke-test Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build Docker image
+        run: |
+          docker buildx build \
+            --load \
+            --tag komari-bot-console:ci-test \
+            .
+
+      - name: Smoke-test built container
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run --rm --network none komari-bot-console:ci-test sh -eu -c '
+            test -f /app/server.js
+            test -f /app/maintenance-worker/worker/maintenance-worker.js
+            test -f /app/dist/admin-tools/cli/reset-password.js
+            pnpm_version="$(pnpm --version)"
+            echo "container pnpm version: ${pnpm_version}"
+            test "${pnpm_version}" = "12.16.1"
+          '
+
+          set +e
+          output="$(docker run --rm --network none komari-bot-console:ci-test pnpm run reset:password -- --smoke-test 2>&1)"
+          status=$?
+          set -e
+
+          echo "${output}"
+          test "${status}" -ne 0
+          printf '%s\n' "${output}" | grep -F "密码重置命令不接受任何参数，请直接运行 pnpm run reset:password。"
