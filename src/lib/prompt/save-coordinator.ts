@@ -123,6 +123,37 @@ function classifyPromptSaveError(error: unknown): {
     };
   }
 
+  if (
+    error instanceof ApiError &&
+    (error.status === 413 || error.code === "payload_too_large")
+  ) {
+    return {
+      overallStatus: "failed",
+      footerFeedback: {
+        kind: "error",
+        text: "提示词内容超出服务端单次传输上限（512 KiB），请精简后再保存。",
+        canPullLatest: false,
+      },
+    };
+  }
+
+  // System One 422 responses carry a Chinese `detail` without this code, so
+  // they keep flowing through the default branch below.
+  if (
+    error instanceof ApiError &&
+    error.status === 422 &&
+    error.code === "invalid_prompt"
+  ) {
+    return {
+      overallStatus: "failed",
+      footerFeedback: {
+        kind: "error",
+        text: "提示词内容无效（不可为空白或包含非法 Unicode 字符），请检查后再保存。",
+        canPullLatest: false,
+      },
+    };
+  }
+
   const message =
     error instanceof ApiError && error.message.trim()
       ? error.message.trim().slice(0, 200)

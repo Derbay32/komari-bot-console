@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  CONTENT_TEXT_BUDGET,
-  type PromptTextValidationResult,
-} from "@/lib/prompt/validation";
+import type { PromptTextValidationResult } from "@/lib/prompt/validation";
 import styles from "@/components/prompt/prompt.module.css";
 
 export type PromptEditorFieldProps = {
@@ -18,9 +15,7 @@ export type PromptEditorFieldProps = {
   readonly dataFieldKey?: string;
 };
 
-const MAX_CHARS_TEXT = CONTENT_TEXT_BUDGET.maxChars.toLocaleString("en-US");
-
-/** Framed multi-line prompt textarea with live budget count and error feedback. */
+/** Framed multi-line prompt textarea with live character count and error feedback. */
 export function PromptEditorField({
   id,
   value,
@@ -60,7 +55,7 @@ export function PromptEditorField({
           {validation.error ?? ""}
         </span>
         <span id={countId} className={styles.tabular}>
-          {validation.chars.toLocaleString("en-US")} / {MAX_CHARS_TEXT} 字
+          {validation.chars.toLocaleString("en-US")} 字
         </span>
       </div>
     </div>

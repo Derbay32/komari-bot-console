@@ -147,6 +147,7 @@ const promptHooks = await import(usePromptsUrl);
 const saveMod = await import(saveCoordinatorUrl);
 const previewMod = await import(systemOnePreviewCardUrl);
 const systemOneEditorMod = await import(systemOneEditorUrl);
+const promptEditorFieldMod = await import(promptEditorFieldUrl);
 const promptPageMod = await import(promptPageUrl);
 const { ApiError } = await import(clientUrl);
 const React = await import(reactUrl);
@@ -240,7 +241,7 @@ function makeSystemOneDetail(overrides = {}) {
   };
 }
 
-describe("KBC-41 Slice 1: prompt catalog, 3D budget validation & v2 hooks", () => {
+describe("KBC-41/KBC-43 Slice 1: prompt catalog, blank-only validation & v2 hooks", () => {
   it("reads DSH chat and summary prompts through v2 endpoints with isolated keys", async () => {
     fetchHandler = (req) => {
       if (req.url.endsWith("/api/v2/komari-agent/prompts/chat")) {
@@ -404,40 +405,32 @@ describe("KBC-41 Slice 1: prompt catalog, 3D budget validation & v2 hooks", () =
     assert.equal(requests.length, 0);
   });
 
-  it("enforces 3D content budget (empty, 12,000 chars, 36,000 UTF-8 bytes, 6,000 estimated tokens)", () => {
+  it("rejects only blank prompt text and accepts any length without the retired 3D budget (KBC-43)", () => {
     assert.equal(validationMod.validatePromptText("").error, "请输入提示词内容");
     assert.equal(validationMod.validatePromptText("  \n\t ").error, "请输入提示词内容");
 
-    const maxCharsValid = validationMod.validatePromptText("a".repeat(12000));
-    assert.equal(maxCharsValid.chars, 12000);
-    assert.equal(maxCharsValid.error, null);
+    const longAscii = validationMod.validatePromptText("a".repeat(12001));
+    assert.equal(longAscii.chars, 12001);
+    assert.equal(longAscii.error, null);
 
-    const maxCharsInvalid = validationMod.validatePromptText("a".repeat(12001));
-    assert.equal(
-      maxCharsInvalid.error,
-      "已超出 12,000 字上限，请精简后再保存",
-    );
+    const longEmoji = validationMod.validatePromptText("😀".repeat(9001));
+    assert.equal(longEmoji.chars, 9001);
+    assert.equal(longEmoji.error, null);
 
-    const maxBytesInvalid = validationMod.validatePromptText("😀".repeat(9001));
-    assert.equal(maxBytesInvalid.chars, 9001);
-    assert.equal(maxBytesInvalid.utf8Bytes, 36004);
-    assert.equal(
-      maxBytesInvalid.error,
-      "已超出 36,000 字节上限，请精简后再保存",
-    );
+    const longChinese = validationMod.validatePromptText("小".repeat(6001));
+    assert.equal(longChinese.chars, 6001);
+    assert.equal(longChinese.error, null);
 
-    const maxTokensValid = validationMod.validatePromptText("小".repeat(6000));
-    assert.equal(maxTokensValid.chars, 6000);
-    assert.equal(maxTokensValid.utf8Bytes, 18000);
-    assert.equal(maxTokensValid.estimatedTokens, 6000);
-    assert.equal(maxTokensValid.error, null);
+    // Code-point counting stays exact for astral-plane characters.
+    assert.equal(validationMod.countUnicodeCodePoints("😀a小"), 3);
+    assert.equal(validationMod.countUnicodeCodePoints("😀".repeat(9001)), 9001);
 
-    const maxTokensInvalid = validationMod.validatePromptText("小".repeat(6001));
-    assert.equal(maxTokensInvalid.estimatedTokens, 6001);
-    assert.equal(
-      maxTokensInvalid.error,
-      "已超出估算 Token 上限，请精简后再保存",
-    );
+    // The validation result exposes only `chars` and `error`; budget fields and constants are gone.
+    const result = validationMod.validatePromptText("正文");
+    assert.deepEqual(Object.keys(result).sort(), ["chars", "error"]);
+    assert.equal("utf8Bytes" in result, false);
+    assert.equal("estimatedTokens" in result, false);
+    assert.equal("CONTENT_TEXT_BUDGET" in validationMod, false);
   });
 
   it("tracks System One dirty state and pinpoints hidden-tab validation errors", () => {
@@ -611,6 +604,185 @@ describe("KBC-41 Slice 2: save coordinator & category switch guard", () => {
     assert.equal(failedResult.ok, false);
     assert.equal(failedResult.footerFeedback?.canPullLatest, false);
     assert.equal(failedResult.footerFeedback?.text, "内容不合法");
+  });
+
+  it("saves prompt content far beyond the retired 3D budget through one real PUT per save (KBC-43)", async () => {
+    const longValue = `${"a".repeat(12001)}${"😀".repeat(9001)}${"小".repeat(6001)}`;
+    const longValidation = validationMod.validatePromptText(longValue);
+    assert.equal(longValidation.chars, 27003);
+    assert.equal(longValidation.error, null);
+
+    for (const kind of ["chat", "summary"]) {
+      requests = [];
+      fetchHandler = () =>
+        jsonResponse({ kind, value: longValue, etag: `${kind}-etag-2` });
+
+      const result = await saveMod.executeDshPromptSave({
+        kind,
+        baselineValue: "旧提示词",
+        baselineEtag: `${kind}-etag-1`,
+        draftValue: longValue,
+      });
+
+      assert.equal(requests.length, 1, `${kind}: expected exactly one HTTP PUT`);
+      const [request] = requests;
+      assert.equal(request.method, "PUT", kind);
+      assert.equal(request.cache, "no-store", kind);
+      assert.equal(
+        request.url,
+        `/api/proxy/api/v2/komari-agent/prompts/${kind}`,
+        kind,
+      );
+      assert.equal(request.headers.get("if-match"), `"${kind}-etag-1"`, kind);
+      assert.equal(decodeAuditReason(request), "Console 手动改动", kind);
+      assert.match(request.headers.get("x-request-id") ?? "", /^web-prompt-/);
+      assert.deepEqual(JSON.parse(request.body), { value: longValue }, kind);
+
+      assert.equal(result.overallStatus, "saved", kind);
+      assert.equal(result.ok, true, kind);
+      assert.equal(result.updatedPrompt?.etag, `${kind}-etag-2`, kind);
+    }
+
+    const baseline = makeSystemOneValues();
+    const longDraft = { ...baseline, role_description: longValue };
+    requests = [];
+    fetchHandler = () =>
+      jsonResponse(makeSystemOneDetail({ values: longDraft, revision: 8 }));
+
+    const decisionResult = await saveMod.executeSystemOnePromptSave({
+      baselineValues: baseline,
+      baselineRevision: 7,
+      draftValues: longDraft,
+    });
+
+    assert.equal(requests.length, 1);
+    const [decisionRequest] = requests;
+    assert.equal(decisionRequest.method, "PUT");
+    assert.equal(decisionRequest.cache, "no-store");
+    assert.equal(
+      decisionRequest.url,
+      "/api/proxy/api/v2/komari-management-prompt/resources/komari_decision",
+    );
+    assert.equal(decisionRequest.headers.get("if-match"), '"7"');
+    assert.equal(decodeAuditReason(decisionRequest), "Console 手动改动");
+    const decisionPayload = JSON.parse(decisionRequest.body);
+    assert.equal(decisionPayload.role_description, longValue);
+    assert.deepEqual(decisionPayload, longDraft);
+
+    assert.equal(decisionResult.overallStatus, "saved");
+    assert.equal(decisionResult.ok, true);
+    assert.equal(decisionResult.updatedDetail?.revision, 8);
+  });
+
+  it("maps 413 payload_too_large and 422 invalid_prompt HTTP failures to fixed Chinese copy without retry (KBC-43)", async () => {
+    const payloadTooLargeText =
+      "提示词内容超出服务端单次传输上限（512 KiB），请精简后再保存。";
+    const invalidPromptText =
+      "提示词内容无效（不可为空白或包含非法 Unicode 字符），请检查后再保存。";
+    const payloadTooLargeBody = {
+      detail: {
+        code: "payload_too_large",
+        message: "Prompt payload exceeds 512 KiB limit",
+      },
+    };
+
+    const errorCases = [
+      {
+        label: "413 with detail.code payload_too_large",
+        status: 413,
+        payload: payloadTooLargeBody,
+        expectedText: payloadTooLargeText,
+      },
+      {
+        label: "413 without an error code",
+        status: 413,
+        payload: { detail: { message: "Prompt payload exceeds 512 KiB limit" } },
+        expectedText: payloadTooLargeText,
+      },
+      {
+        label: "413 with an empty body",
+        status: 413,
+        payload: {},
+        expectedText: payloadTooLargeText,
+      },
+      {
+        label: "400 carrying only the payload_too_large code",
+        status: 400,
+        payload: payloadTooLargeBody,
+        expectedText: payloadTooLargeText,
+      },
+      {
+        label: "422 with detail.code invalid_prompt",
+        status: 422,
+        payload: {
+          detail: {
+            code: "invalid_prompt",
+            message: "Prompt must not be blank or contain invalid Unicode",
+          },
+        },
+        expectedText: invalidPromptText,
+      },
+    ];
+
+    for (const { label, status, payload, expectedText } of errorCases) {
+      requests = [];
+      fetchHandler = () => jsonResponse(payload, status);
+
+      const result = await saveMod.executeDshPromptSave({
+        kind: "summary",
+        baselineValue: "旧总结",
+        baselineEtag: "etag-s1",
+        draftValue: "本地总结草稿",
+      });
+
+      assert.equal(requests.length, 1, `${label}: expected exactly one HTTP PUT`);
+      const [request] = requests;
+      assert.equal(request.method, "PUT", label);
+      assert.equal(
+        request.url,
+        "/api/proxy/api/v2/komari-agent/prompts/summary",
+        label,
+      );
+      assert.equal(request.headers.get("if-match"), '"etag-s1"', label);
+      assert.equal(decodeAuditReason(request), "Console 手动改动", label);
+      assert.equal(result.overallStatus, "failed", label);
+      assert.equal(result.ok, false, label);
+      assert.equal(result.toastMessage, null, label);
+      assert.deepEqual(
+        result.footerFeedback,
+        { kind: "error", text: expectedText, canPullLatest: false },
+        label,
+      );
+    }
+
+    // System One 422 responses carry a Chinese `detail` without `invalid_prompt`; pass it through.
+    const baseline = makeSystemOneValues();
+    requests = [];
+    fetchHandler = () => jsonResponse({ detail: "提示词字段内容格式不合法" }, 422);
+
+    const decisionResult = await saveMod.executeSystemOnePromptSave({
+      baselineValues: baseline,
+      baselineRevision: 7,
+      draftValues: { ...baseline, role_description: "更新后的角色描述" },
+    });
+
+    assert.equal(requests.length, 1);
+    const [decisionRequest] = requests;
+    assert.equal(decisionRequest.method, "PUT");
+    assert.equal(
+      decisionRequest.url,
+      "/api/proxy/api/v2/komari-management-prompt/resources/komari_decision",
+    );
+    assert.equal(decisionRequest.headers.get("if-match"), '"7"');
+    assert.equal(decodeAuditReason(decisionRequest), "Console 手动改动");
+    assert.equal(decisionResult.overallStatus, "failed");
+    assert.equal(decisionResult.ok, false);
+    assert.equal(decisionResult.toastMessage, null);
+    assert.deepEqual(decisionResult.footerFeedback, {
+      kind: "error",
+      text: "提示词字段内容格式不合法",
+      canPullLatest: false,
+    });
   });
 
   it("handles System One atomic save matrix including hidden-tab error localization", async () => {
@@ -819,7 +991,7 @@ describe("KBC-41 Slice 3: UI rendering, routing, navigation & v1 removal", () =>
     }
   });
 
-  it("renders single-editor view with label focus binding, budget count, status bar, pull-latest, and load error isolation", () => {
+  it("renders single-editor view with label focus binding, plain char count, status bar, pull-latest, and load error isolation", () => {
     const cleanHtml = renderToStaticMarkup(
       React.createElement(promptPageMod.PromptPageView, {
         activeCategoryId: "chat",
@@ -882,10 +1054,35 @@ describe("KBC-41 Slice 3: UI rendering, routing, navigation & v1 removal", () =>
     assert.match(cleanHtml, /<h1[^>]*>提示词管理<\/h1>/);
     assert.match(cleanHtml, /<label[^>]*for="prompt-dsh-chat"[^>]*>聊天系统提示词<\/label>/);
     assert.match(cleanHtml, /id="prompt-dsh-chat"/);
-    assert.match(cleanHtml, /6 \/ 12,000 字/);
+    assert.match(cleanHtml, />6 字</);
+    assert.doesNotMatch(cleanHtml, /12,000/);
     assert.match(cleanHtml, /已保存 · Console 手动改动/);
     assert.match(cleanHtml, /<button[^>]*disabled=""[^>]*>保存<\/button>/);
     assert.match(cleanHtml, /<button[^>]*disabled=""[^>]*>取消<\/button>/);
+
+    // Long drafts keep a thousands-separated plain count with no retired denominator (KBC-43).
+    const longDraft = "a".repeat(12005);
+    const longFieldHtml = renderToStaticMarkup(
+      React.createElement(promptEditorFieldMod.PromptEditorField, {
+        id: "prompt-dsh-chat",
+        value: longDraft,
+        rows: 8,
+        ariaLabel: "聊天系统提示词",
+        disabled: false,
+        validation: validationMod.validatePromptText(longDraft),
+        onChange: () => {},
+        dataFieldKey: "chat",
+      }),
+    );
+    assert.match(longFieldHtml, />12,005 字</);
+    assert.equal(longFieldHtml.includes("12,000"), false);
+    assert.equal(/\/\s*[\d,]+ 字/.test(longFieldHtml), false);
+    assert.match(
+      longFieldHtml,
+      /aria-describedby="prompt-dsh-chat-err prompt-dsh-chat-count"/,
+    );
+    assert.match(longFieldHtml, /data-field-key="chat"/);
+    assert.match(longFieldHtml, /aria-invalid="false"/);
 
     const conflictHtml = renderToStaticMarkup(
       React.createElement(promptPageMod.PromptPageView, {

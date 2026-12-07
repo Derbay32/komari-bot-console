@@ -5,22 +5,12 @@ import {
   type SystemOneQuestionId,
 } from "@/lib/prompt/catalog";
 
-export const CONTENT_TEXT_BUDGET = {
-  maxChars: 12_000,
-  maxUtf8Bytes: 36_000,
-  maxEstimatedTokens: 6_000,
-} as const;
-
 export type PromptTextValidationResult = {
   readonly chars: number;
-  readonly utf8Bytes: number;
-  readonly estimatedTokens: number;
   readonly error: string | null;
 };
 
-const utf8Encoder = new TextEncoder();
-
-/** Count Unicode code points to stay aligned with backend string length limits. */
+/** Count Unicode code points so the editor count matches the persisted text. */
 export function countUnicodeCodePoints(text: string): number {
   let count = 0;
   for (const character of text) {
@@ -31,31 +21,14 @@ export function countUnicodeCodePoints(text: string): number {
   return count;
 }
 
-/** Validate one prompt text field against emptiness and the 3D content budget. */
+/**
+ * Validate one prompt text field for non-blank content only. Prompt length
+ * limits are owned by the backend, so any non-blank length is accepted here.
+ */
 export function validatePromptText(text: string): PromptTextValidationResult {
-  const chars = countUnicodeCodePoints(text);
-  const utf8Bytes = utf8Encoder.encode(text).length;
-  const estimatedTokens = Math.max(
-    Math.floor((chars + 3) / 4),
-    Math.floor((utf8Bytes + 2) / 3),
-  );
-
-  let error: string | null = null;
-  if (text.trim().length === 0) {
-    error = "请输入提示词内容";
-  } else if (chars > CONTENT_TEXT_BUDGET.maxChars) {
-    error = "已超出 12,000 字上限，请精简后再保存";
-  } else if (utf8Bytes > CONTENT_TEXT_BUDGET.maxUtf8Bytes) {
-    error = "已超出 36,000 字节上限，请精简后再保存";
-  } else if (estimatedTokens > CONTENT_TEXT_BUDGET.maxEstimatedTokens) {
-    error = "已超出估算 Token 上限，请精简后再保存";
-  }
-
   return {
-    chars,
-    utf8Bytes,
-    estimatedTokens,
-    error,
+    chars: countUnicodeCodePoints(text),
+    error: text.trim().length === 0 ? "请输入提示词内容" : null,
   };
 }
 
