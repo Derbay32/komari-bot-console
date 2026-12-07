@@ -1,6 +1,8 @@
 FROM node:22-alpine AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV PNPM_CONFIG_PM_ON_FAIL=ignore
+ENV PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false
 COPY --from=ghcr.io/pnpm/pnpm:12.16.1-alpine /opt/pnpm /opt/pnpm
 RUN ln -s /opt/pnpm/pnpm /usr/local/bin/pnpm
 
