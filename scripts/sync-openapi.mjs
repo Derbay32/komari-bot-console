@@ -240,8 +240,8 @@ async function resolveOpenapiTypescriptCommand() {
     return { command: localBin, baseArgs: [] };
   } catch {
     return {
-      command: process.platform === "win32" ? "npx.cmd" : "npx",
-      baseArgs: ["openapi-typescript"],
+      command: process.platform === "win32" ? "pnpm.cmd" : "pnpm",
+      baseArgs: ["dlx", "openapi-typescript"],
     };
   }
 }

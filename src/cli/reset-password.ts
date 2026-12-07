@@ -9,7 +9,7 @@ import {
   getConsoleDatabasePath,
 } from "../lib/server/auth-config";
 
-const COMMAND = "npm run reset:password";
+const COMMAND = "pnpm run reset:password";
 const ARGUMENT_ERROR_MESSAGE = `密码重置命令不接受任何参数，请直接运行 ${COMMAND}。`;
 const CONFIG_ERROR_MESSAGE =
   "无法读取控制台数据库配置，请把绝对文件路径设置到环境变量 CONSOLE_DATABASE_PATH。";
